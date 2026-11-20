@@ -8,7 +8,7 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| – | *(gerade nichts)* | | | |
+| Maxi | **Auto-Melker als Bauer**: ein Bauer (NPC) geht auf der eigenen Weide von Kuh zu Kuh und melkt sie langsam (selber melken bleibt schneller). Kauf im Auto-Melker-Shop. | `feature/auto-melker` | neu: `FarmerModel.lua`, `FarmerService.lua`, `FarmerManager.server.lua`, `MilkBridge.lua`, `FarmerClient.client.lua`; klein: `CowData.lua` (Bauer-Werte), `CowManager.server.lua` (Brücke, alter Auto-Melker-Loop raus), `DataService.lua`, `MenuUI.client.lua` (Seite AUTO-MELKER), `WorldAnimator.client.lua` (Kuh bleibt stehen), `default.project.json` | in Arbeit |
 
 ## Als Nächstes – Archie (stört den Werkzeug-Shop nicht)
 
