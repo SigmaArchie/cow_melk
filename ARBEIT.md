@@ -8,7 +8,7 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| Maxi | **Auto-Melker als Bauer**: ein Bauer (NPC) geht auf der eigenen Weide von Kuh zu Kuh und melkt sie langsam (selber melken bleibt schneller). Kauf im Auto-Melker-Shop. | `feature/auto-melker` | neu: `FarmerModel.lua`, `FarmerService.lua`, `FarmerManager.server.lua`, `MilkBridge.lua`, `FarmerClient.client.lua`; klein: `CowData.lua` (Bauer-Werte), `CowManager.server.lua` (Brücke, alter Auto-Melker-Loop raus), `DataService.lua`, `MenuUI.client.lua` (Seite AUTO-MELKER), `WorldAnimator.client.lua` (Kuh bleibt stehen), `default.project.json` | in Arbeit |
+| Maxi | **Auto-Melker als Bauer**: ein Bauer (NPC) geht auf der eigenen Weide von Kuh zu Kuh und melkt sie langsam (selber melken bleibt schneller). Kauf im Auto-Melker-Shop. | `feature/auto-melker` | neu: `FarmerModel.lua`, `FarmerService.lua`, `FarmerManager.server.lua`, `MilkBridge.lua`, `FarmerClient.client.lua`; klein: `CowData.lua` (Bauer-Werte), `CowManager.server.lua` (Brücke, alter Auto-Melker-Loop raus), `DataService.lua`, `MenuUI.client.lua` (Seite AUTO-MELKER), `WorldAnimator.client.lua` (Kuh bleibt stehen), `MapBuilder.server.lua` (Figur vor der Werkstatt), `default.project.json` | fertig, wartet auf PR |
 
 ## Als Nächstes – Archie (stört den Werkzeug-Shop nicht)
 
@@ -41,7 +41,7 @@ geschrieben wird.
 - `CowManager.server.lua` in Module aufteilen (Melken, Zucht, Kisten, Plots, Inventar).
 - Anfrage-Limit pro Spieler für alle Remotes (neues Modul `RateLimit.lua`).
 - Deko-Modelle und Shop-Gebäude als Meshes in `MapBuilder` einbauen.
-- Balancing: Auto-Melker ignoriert die Melk-Pause.
+- Balancing: Preis und Tempo vom Auto-Melker-Bauern (`CowData.Farmer`) nach dem Testen abstimmen.
 
 ## Erledigt
 

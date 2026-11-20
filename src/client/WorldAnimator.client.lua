@@ -438,7 +438,15 @@ RunService.Heartbeat:Connect(function(dt)
 			else
 				state.Rested = false
 				local targetOffset, targetHeading, walking
-				targetOffset, targetHeading, walking, graze = wanderPose(state, now)
+				if cow:GetAttribute("FarmerComing") == true then
+					-- der Auto-Melker-Bauer ist unterwegs zu ihr: auf den eigenen Platz gehen (mit Blick in
+					-- Laufrichtung) und dort gerade stehen bleiben, damit er sich auf den Schemel setzen kann
+					local toHome = -state.Offset
+					targetOffset, walking = Vector3.zero, toHome.Magnitude > 0.05
+					targetHeading = toHome.Magnitude > 0.6 and math.atan2(-toHome.X, -toHome.Z) or 0
+				else
+					targetOffset, targetHeading, walking, graze = wanderPose(state, now)
+				end
 				if not state.Active then
 					-- gerade erst in Sichtweite gekommen: direkt an die richtige Stelle
 					state.Offset, state.Heading = targetOffset, targetHeading

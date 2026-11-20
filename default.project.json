@@ -38,7 +38,8 @@
         "BucketAction": { "$className": "RemoteFunction" },
         "GetGearStock": { "$className": "RemoteFunction" },
         "BuyGear": { "$className": "RemoteFunction" },
-        "GearAction": { "$className": "RemoteFunction" }
+        "GearAction": { "$className": "RemoteFunction" },
+        "FarmerAction": { "$className": "RemoteFunction" }
       }
     },
 

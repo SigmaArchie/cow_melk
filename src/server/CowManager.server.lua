@@ -14,7 +14,8 @@
 --   * Milch-Eimer: jedes Melken gibt einen Eimer (Hotbar/Eimer-Lager) mit Litern und Mutationen
 --     (CowData.MilkTypes, Wetter zählt mit); Remotes.BucketAction: verkaufen, in Hotbar, ins Lager
 --   * Milch verkaufen (nach Wert), Shop mit Lager (ShopService), Kisten (Coins/Robux), Breeding,
---     Auto-Melker, ProcessReceipt
+--     Auto-Melker-Gamepass, ProcessReceipt. Den Auto-Melker-Bauern steuert FarmerManager; er benutzt
+--     Kühe, Schemel und Eimer über die MilkBridge (unten angemeldet).
 --   * Raster auf jeder Farm, Kühe aufheben / in Hotbar oder Inventar legen / neu platzieren
 --   * Teleport zu den Häusern (aus der Übersicht)
 -- Idle-Animationen & Regenbogen-Farben laufen auf dem Client (WorldAnimator.client.lua).
@@ -34,6 +35,7 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local FarmBuilder = require(script.Parent:WaitForChild("FarmBuilder"))
 local GearService = require(script.Parent:WaitForChild("GearService"))
+local MilkBridge = require(script.Parent:WaitForChild("MilkBridge"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local Config = CowData.Config
@@ -673,6 +675,13 @@ local function startMilking(player, cowId, silent)
 	if not cow or not spot then
 		return
 	end
+	-- der Bauer (Auto-Melker, FarmerManager) sitzt gerade bei ihr
+	if spot.Cow:GetAttribute("BeingMilked") == true then
+		if not silent then
+			DataService.Notify(player, ("🧑‍🌾 %s wird gerade vom Bauern gemolken."):format(cow.Name), "info")
+		end
+		return
+	end
 
 	if not DataService.HasBucketSpace(player) then
 		if debounce(player, "BucketsFull", 4) then
@@ -1200,6 +1209,9 @@ function refreshCowLabels(player)
 			status.Text = ""
 		elseif session and session.CowId == cowId then
 			status.Text = "Wird gemolken"
+			status.TextColor3 = Palette.Colors.Blue
+		elseif spot.Cow:GetAttribute("FarmerMilking") then
+			status.Text = "Bauer melkt"
 			status.TextColor3 = Palette.Colors.Blue
 		elseif breeding and (breeding.ParentA == cowId or breeding.ParentB == cowId) then
 			status.Text = "Zucht " .. formatTime(breeding.ReadyAt - now)
@@ -1885,7 +1897,7 @@ Remotes.GetInventory.OnServerInvoke = function(player)
 end
 
 ------------------------------------------------------------------------
--- Auto-Melker (Gamepass)
+-- Auto-Melker (Gamepass): schaltet den Bauern gratis frei (FarmerManager schaut aufs Attribut)
 ------------------------------------------------------------------------
 local function setAutoMilker(player)
 	autoMilker[player] = true
@@ -1923,31 +1935,28 @@ end)
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 	if purchased and passId == Config.AutoMilkerGamePassId then
 		setAutoMilker(player)
-		DataService.Notify(player, "🤖 Auto-Melker aktiviert! Deine Kühe werden jetzt automatisch gemolken.", "rare")
+		DataService.Notify(player, "🧑‍🌾 Auto-Melker freigeschaltet! Der Bauer melkt jetzt deine Kühe.", "rare")
 	end
 end)
 
-task.spawn(function()
-	while true do
-		task.wait(Config.AutoMilkInterval)
-		for player in pairs(autoMilker) do
-			local data = DataService.Get(player)
-			if data then
-				local total = 0
-				for _, cow in pairs(data.Cows) do
-					if cow.Slot then -- nur Kühe, die auf der Farm stehen
-						total += CowData.GetMilkPerPull(cow, os.time())
-					end
-				end
-				total = math.floor(total + 0.5)
-				if total > 0 then
-					DataService.AddAutoMilk(player, total)
-					refreshHeld(player)
-				end
-			end
-		end
-	end
-end)
+-- Den Auto-Melker gibt es jetzt als Bauern (FarmerManager): Gamepass = Bauer gratis.
+-- Über die MilkBridge darf er Kühe, Schemel und Eimer benutzen.
+MilkBridge.Register({
+	GetSpot = function(player, cowId)
+		local farm = farms[player]
+		return farm and farm.Spots[cowId] or nil
+	end,
+	SetMilkingGear = setMilkingGear,
+	IsPlayerMilking = function(player, cowId)
+		local session = sessions[player]
+		return session ~= nil and session.CowId == cowId
+	end,
+	RefreshLabels = function(player)
+		refreshCowLabels(player)
+	end,
+	RefreshHeld = refreshHeld,
+	ShowPopup = showPopup,
+})
 
 ------------------------------------------------------------------------
 -- Robux-Käufe (Developer Products -> Kisten)

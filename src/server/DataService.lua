@@ -62,6 +62,7 @@ local function createDefaultData()
 		GearHotbar = {}, -- [Werkzeug] = Hotbar-Platz
 		NextGearId = 1,
 		GearStock = { Cycle = 0, Bought = {} },
+		Farmer = { Owned = false, Paused = false, Liters = 0, Milked = 0 }, -- Auto-Melker-Bauer (FarmerService)
 		ReceivedStarterCow = false,
 		TutorialDone = false, -- Einführung für neue Spieler schon gesehen?
 	}

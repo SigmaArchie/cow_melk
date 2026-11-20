@@ -39,8 +39,7 @@ CowData.Config = {
 	ShopOpenSoundId = "", -- Shop-Fenster öffnet
 	RareCowSoundId = "", -- Fanfare für Episch und besser
 
-	AutoMilkInterval = 3, -- Auto-Melker melkt alle X Sekunden jede Kuh einmal
-	AutoMilkerGamePassId = 0, -- >>> HIER die echte Gamepass-ID eintragen <<<
+	AutoMilkerGamePassId = 0, -- >>> HIER die echte Gamepass-ID eintragen <<< (Gamepass = Bauer gratis)
 
 	DailyRewardBase = 25, -- Login-Bonus = 25 * Streak-Tag (Tag 1-7)
 	RainbowStreakDays = 7, -- alle 7 Tage am Stück -> Rainbow Cow
@@ -54,6 +53,26 @@ CowData.Config = {
 	StudioTestMode = true,
 	StudioTestCoins = 10000000,
 	StudioTestStock = 10,
+}
+
+------------------------------------------------------------------------
+-- Auto-Melker: ein Bauer (NPC), der auf der eigenen Weide von Kuh zu Kuh geht und sie melkt
+-- (Logik: FarmerService, Server: FarmerManager, Modell + Wege: FarmerModel, Animation: FarmerClient).
+-- Absichtlich gemütlich: selber melken ist viel schneller (ca. 3-5 s pro Kuh), und nur beim
+-- selber Melken gibt es Milch-Mutationen. Seine Milch kommt in den "Auto-Melker"-Eimer.
+------------------------------------------------------------------------
+CowData.Farmer = {
+	Name = "Bauer Sepp",
+	Price = 5000, -- Coins im Auto-Melker-Shop (mit dem Gamepass gratis)
+	WalkSpeed = 6, -- Studs pro Sekunde (ein Spieler läuft 16)
+	MilkTime = 12, -- Sekunden auf dem Schemel pro Kuh
+	RestTime = 2, -- kurz durchschnaufen nach jeder Kuh
+	CheckInterval = 2, -- keine Kuh bereit: so oft nachschauen
+	MilkShare = 1, -- Anteil eines vollen Eimers (1 = so viel wie selber gemolken, aber ohne Mutationen)
+	HomeX = 0, -- Warteplatz auf der Weide (lokale Plot-Koordinaten), gleich hinter dem Gatter
+	HomeZ = 26,
+	SeatOffsetX = -3.7, -- Schemel relativ zum Kuh-Platz (nur zum Planen, sonst zählt der echte Schemel)
+	SeatOffsetZ = 1,
 }
 
 ------------------------------------------------------------------------

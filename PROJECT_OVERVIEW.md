@@ -34,16 +34,20 @@ src/shared/  -> ReplicatedStorage.Shared
   ToolMeshData.lua          ERZEUGT von tools/make_tools.py: Größe + Mittelpunkt der ToolParts-Teile
   ToolModelBuilder.lua      Build("Futtereimer"|"Kuhglocke"|"Buerste"|"Schuppen", cframe), SetSign(schuppen, text)
   GearModels.lua            3D-Modelle fürs Werkzeug (Heu, Striegel, Futtertrog, Kuhglocke, Goldener Trog, Wetterhahn, Spray)
+  FarmerModel.lua           Auto-Melker-Bauer aus Parts (Gruppen mit Gelenken) + Wege als Text kodieren / abtasten
 src/server/  -> ServerScriptService.Server
   DataService.lua           DataStore laden/speichern + API für alle Server-Scripts
   PlayerDataManager.server  Laden/Speichern/Autosave, Starter-Kuh, TutorialDone
-  CowManager.server         Plots + Raster, Kühe, Melken (+ Milch-Sorte würfeln), Inventar-Aktionen, Teleport, Verkaufen, Shop-Kauf, Kisten, Zucht, Auto-Melker, Robux
+  CowManager.server         Plots + Raster, Kühe, Melken (+ Milch-Sorte würfeln), Inventar-Aktionen, Teleport, Verkaufen, Shop-Kauf, Kisten, Zucht, Auto-Melker-Gamepass, Robux
+  MilkBridge.lua            Schnittstelle: CowManager meldet Kühe/Schemel/Eimer an, damit andere Scripts (Bauer) melken können
   FarmBuilder.lua           baut den Bauernhof eines Spielers (Boden, Zäune, Tor mit Schild, Scheune, Silo, Bauernhaus, Deko)
   FarmProps.lua             Deko-Bausteine (Bäume, Zäune, Scheune, Silo, Haus, Traktor, Brunnen, Heu, Felder, Windmühle, Teich ...)
   ShopService.lua           Lager des Kuh-Shops (Abschnitt, Lager, was der Spieler schon gekauft hat)
   ShopManager.server        GetShopStock, neues Lager ansagen (ShopRestocked + Meldung)
   GearService.lua           Werkzeug-Logik nur mit Daten (Lager, Kaufen, Aufstellen, Ablaufen, Wirkung, an der Kuh benutzen)
   GearManager.server        Werkzeug-Remotes (GetGearStock, BuyGear, GearAction), Modelle auf den Farmen, Wachstums-Schleife
+  FarmerService.lua         Auto-Melker-Bauer nur mit Daten (Wege über die Gassen, nächste Kuh, Milch, Einstellen)
+  FarmerManager.server      Auto-Melker-Bauer: FarmerAction-Remote, Bauer pro Farm, läuft/sitzt/melkt (Zustand als Attribute)
   WeatherManager.server     Wetter-Events für den ganzen Server (workspace-Attribute Weather / WeatherEndsAt)
   LoginStreak.server        Tagesbonus, 7 Tage am Stück -> Rainbow Cow
   MapBuilder.server         runder Marktplatz mit Brunnen + 4 Shop-Gebäuden (NPC), Feldwege, Landschaft zwischen den Farmen, Wald, Hügel
@@ -55,6 +59,7 @@ src/client/  -> StarterPlayerScripts.Client
   OverviewClient.client     Fenster "KARTE" mit gezeichneter Karte + Reisen
   GearClient.client         Fenster "MEIN WERKZEUG" (Taste G), Aufstell-Modus (frei auf der Farm), Kuh-Modus, Knöpfe unter dem Kuh-Menü
   GearView.lua              Werkzeug-Modell als drehendes 3D-Bild (ViewportFrame) für Shop und Werkzeug-Fenster
+  FarmerClient.client       bewegt den Bauern flüssig (laufen, hinsetzen, melken, umschauen); eigenen Bauern anklicken -> Auto-Melker-Fenster
   MenuUI.client             Fenster Kuh-Shop, Kisten, Zucht-Stall, Tagesbonus, Auto-Melker (ScreenGui "MenuUI", Fenster "Window")
   MilkingClient.client      Melk-Minispiel
   TutorialClient.client     Einführung für neue Spieler
@@ -77,7 +82,8 @@ src/client/  -> StarterPlayerScripts.Client
 | CowAction | RF | C→S | (action, cowId, arg): `milk`, `pickup`, `place` (arg = Feld), `hotbar` (arg = Platz), `store` |
 | BucketAction | RF | C→S | (action, bucketId, arg): `sell`, `hotbar` (arg = Platz oder nil), `store` (ins Eimer-Lager) |
 | TeleportTo | RE | C→S | "Farm" oder Page-Name eines Shops |
-| BuyAutoMilker | RE | C→S | Gamepass-Kaufdialog |
+| BuyAutoMilker | RE | C→S | Gamepass-Kaufdialog (Gamepass = Bauer gratis) |
+| FarmerAction | RF | C→S | ("Hire") Bauer für Coins einstellen · ("Pause") / ("Resume") · ("Info") → ok, { Hired, Paused, Liters, Milked } |
 | MilkPull / StopMilking | RE | C→S | Melk-Zug ("Left"/"Right") / abbrechen |
 | TutorialDone | RE | C→S | Tutorial als gesehen speichern |
 | MilkingStarted / MilkingProgress / MilkingEnded | RE | S→C | Melk-Minispiel; MilkingEnded = (completed, milk, mutations) |
@@ -90,7 +96,7 @@ src/client/  -> StarterPlayerScripts.Client
 | Notify | RE | S→C | (text, kind) kind = info/success/error/rare |
 | InventoryChanged | RE | S→C | Client lädt Inventar neu |
 
-Spieler-Attribute (Server setzt sie): `Coins`, `Milk` (Liter in allen Eimern), `MilkValue` (Wert aller Eimer in Coins), `CowCount`, `LoginStreak`, `TutorialDone`, `HasAutoMilker`, `PlotSlot`. Plus leaderstats `Coins`, `Kühe`. Workspace-Attribute (WeatherManager): `Weather` ("Clear" | "Rain" | "Storm" | "Snow" | "StarNight"), `WeatherEndsAt` (os.time).
+Spieler-Attribute (Server setzt sie): `Coins`, `Milk` (Liter in allen Eimern), `MilkValue` (Wert aller Eimer in Coins), `CowCount`, `LoginStreak`, `TutorialDone`, `HasAutoMilker`, `HasFarmer`, `FarmerPaused`, `PlotSlot`. Plus leaderstats `Coins`, `Kühe`. Workspace-Attribute (WeatherManager): `Weather` ("Clear" | "Rain" | "Storm" | "Snow" | "StarNight"), `WeatherEndsAt` (os.time).
 
 ## Daten (DataStore "CowFarm_PlayerData_v1", Key "Player_<UserId>")
 
@@ -118,7 +124,7 @@ Spieler-Attribute (Server setzt sie): `Coins`, `Milk` (Liter in allen Eimern), `
 - Kühe bekommen: Kuh-Shop (Common, Uncommon), Zucht, Kisten (Holzkiste 500 Coins, Silberkiste 3000 Coins oder Robux, Premium-Kiste nur Robux mit 5 % Ghost).
 - Zucht nach Durchschnitt der Eltern-Stufen; 2x Legendary: 1 % Golden (nur bei 2 echten Legendary). 5–20 Min, läuft auch offline.
 - Rainbow Cow nur durch 7-Tage-Login-Streak. Tagesbonus = 25 × Tag (1–7).
-- Auto-Melker (Gamepass): alle 3 s Milch von jeder Kuh, die auf der Farm steht.
+- Auto-Melker = **Bauer Sepp** (siehe unten): für 5.000 Coins im Auto-Melker-Shop oder gratis mit dem Gamepass.
 - **Platzhalter:** `AutoMilkerGamePassId = 0`, `Crates.Super.ProductId = 0`, `Crates.Premium.ProductId = 0`, `MilkingAnimationId = 0`.
 
 ## Grow-a-Garden-Update (Pass 3)
@@ -142,7 +148,7 @@ Effekte der neuen Arten: sie borgen sich ein Set der alten (`Effect`) mit eigene
 
 **Milch-Eimer mit Mutationen** (`CowData.MilkTypes`, `DataService` Buckets): jedes Melken gibt einen **Eimer** (Gegenstand) mit Litern, Mutationen und der Kuh, von der er kommt. Er kommt auf einen freien Hotbar-Platz, sonst ins **Eimer-Lager** (max. 100; ist es voll, kann man erst nach dem Verkaufen weiter melken). Kühe haben in der Hotbar Vorrang: braucht eine Kuh einen Platz, wandert der billigste Eimer ins Lager.
 - Bei einem **vollen** Eimer wird jede Mutation einzeln gewürfelt, ein Eimer kann also mehrere haben. Wert-Faktor = 1 + Summe(Multiplikator − 1), z.B. Schoko (x2) + Gold (x20) = x21. Abgebrochenes Melken = halber Eimer ohne Mutation.
-- Der Auto-Melker füllt einen eigenen Eimer ("Auto"), der immer voller wird (ohne Mutationen).
+- Der Auto-Melker-Bauer füllt einen eigenen Eimer ("Auto"), der immer voller wird (ohne Mutationen).
 - Hotbar-Platz mit Eimer: Mutation oben (kurzer Name, "+1" bei mehreren), Eimer in der Farbe der wertvollsten Mutation (Symbol wird mit den Litern größer), Liter unten. Maus drüber oder anklicken → Details über der Hotbar (mit Größe: Klein/Mittel/Groß/Riesig), angeklickt mit Knopf "Verkaufen".
 - **Eimer tragen:** der angeklickte Hotbar-Eimer wird getragen (`BucketAction` "hold"); nach dem Melken kommt der neue Eimer automatisch in die Hand, beim Melken wird er abgelegt. Kein Roblox-Tool, weil ClickDetector (Kühe, Shops) mit einem Tool in der Hand nicht mehr reagieren. Stattdessen: der Server schweißt das Modell `HeldBucket` an die rechte Hand, an den Griffpunkt `RightGripAttachment` (wie Tools; R15 und R6). `WorldAnimator` spielt beim eigenen Charakter die Roblox-Halteanimation `toolnone` (aus dem Animate-Script, sonst 507768375 / R6 182393478, Priorität Action) – andere Spieler sehen sie automatisch. Nach Verkauf/Ins-Lager weg, nach Respawn wieder da, der Auto-Melker-Eimer wächst mit. Fehler: Meldung über der Hotbar + Warnung im Output.
 - **3D-Modell** `CowModelBuilder.BuildMilkBucket(liters, mutations)` (ca. 25 Parts, Holz-Stil wie der Melkeimer): Größe `CowData.GetBucketScale` (20 L = 0,8 … ab ~20.000 L = 2,2; Namen in `CowData.BucketSizes`); Milch in der Farbe der wertvollsten Mutation (ab x20 Neon, Eis glänzt); ein farbiger Reifen pro Mutation (max. 3, sonst 2 aus Metall); Dauben je nach wertvollster "besonderer" Mutation: Blitz dunkles Metall, Regenbogen bunt, Sterne nachtblau, Gold golden, Eis aus Eis, Schoko dunkles Holz; Extras Sahnehäubchen/Erdbeere/Schokostück; Partikel/Licht für Frisch, Eis, Gold, Sterne, Regenbogen, Blitz. PrimaryPart = unsichtbarer `Grip` oben am Henkel. Vorschau: `assets_src/previews/milcheimer.png`.
@@ -224,6 +230,17 @@ Daten in `CowData.Gears` / `CowData.GearShop` / `CowData.GearSettings`, Logik in
 - Auf der Farm: Modell + halbdurchsichtiger Wirkungsbereich + Schild mit Restzeit (Folder `Gear` im Plot). Glocke schwingt, Wetterhahn dreht sich (Tag `Spinner`, `SwingAngle`).
 - HUD-Knopf **WERKZEUG** (Taste G) links; Shop-Karten und Werkzeug-Fenster zeigen die Modelle als drehendes 3D-Bild.
 
+## Auto-Melker: Bauer Sepp
+
+Werte in `CowData.Farmer`, Logik in `FarmerService` (nur Daten, getestet), Server in `FarmerManager`, Modell + Wege in `FarmerModel`, Bewegung in `FarmerClient`, Fenster in `MenuUI` (Seite "AutoMilker"). Vorschau: `assets_src/previews/bauer_melkt.png`, `auto_melker_shop.png`.
+
+- **Einstellen:** im Auto-Melker-Shop für `Price` (5.000) Coins, einmal für immer (`data.Farmer.Owned`); mit dem Gamepass gratis. Im Fenster: Pause / Weiterarbeiten, Statistik (Kühe, Liter). Vor der Werkstatt am Marktplatz steht er als Figur.
+- **Ablauf** (Server, `FarmerManager`): nächste bereite Kuh suchen (kürzester Weg, `FarmerService.ChooseCow`) → auf den **Gassen zwischen den Feldern** hinlaufen (nicht quer durch die Kühe, `FindPath`) → die Kuh geht auf ihren Platz (Attribut `FarmerComing`, WorldAnimator) → auf den Schemel setzen, Schemel und Eimer erscheinen, Eimer füllt sich `MilkTime` (12) s → voller Eimer Milch (wie selber gemolken, Kälber weniger) in den **Auto-Melker-Eimer**, Kuh bekommt ihre normale Melk-Pause → `RestTime` s durchschnaufen → nächste Kuh. Keine Kuh bereit: zurück zum Warteplatz hinter dem Gatter (`HomeX/HomeZ`).
+- **Langsam mit Absicht:** läuft 6 Studs/s (Spieler 16), 12 s pro Kuh; in der Simulation ca. 25–30 s pro Kuh. Selber melken ist viel schneller, und nur dann gibt es Milch-Mutationen und den Striegel-Bonus.
+- Melkt der Spieler eine Kuh selbst, lässt der Bauer sie aus; sitzt der Bauer bei einer Kuh, kann der Spieler sie nicht melken (`BeingMilked`, Meldung). Wird die Kuh unterwegs aufgehoben oder bekommt Pause, bleibt er stehen und sucht neu.
+- **Bewegung:** Der Server schreibt nur Attribute ans Modell (`State` Walk/Sit/Stand, `Path` als Text, `PathStart`, `Speed`, `SitCFrame`, `StandCFrame`), alle Clients rechnen daraus dieselbe Bewegung (Serverzeit) – Beine/Arme schwingen beim Laufen, beim Melken ziehen die Arme abwechselnd, im Stehen schaut er sich um. Name + Status als Schild über dem Kopf ("🥛 Melkt Berta 60 %").
+- Kühe, Schemel und Eimer holt sich der Bauer über die `MilkBridge` (CowManager meldet `GetSpot`, `SetMilkingGear`, `IsPlayerMilking`, `RefreshLabels`, `RefreshHeld`, `ShowPopup` an).
+
 ## Kuhmodell & Animation
 
 - `CowModelBuilder.BuildCow` nimmt `ReplicatedStorage.Assets.CowModel` (Blender-Kuh), wenn vorhanden: erkennt Teile an den Blender-Namen (Koerper, Kopf, Zitze_…, Fleck_…), dreht, skaliert auf 6.4 Studs, färbt pro Seltenheit. Sonst Ersatz-Kuh aus Parts (rund, niedlich).
@@ -278,6 +295,6 @@ Funktioniert vermutlich: Coins `4590662766`, Muhen `535690488`. **Aus** (IDs war
 ## Bekannte Risiken (Stand Pass 1)
 
 - `GetInventory` ist per Cache begrenzt (0,2 s, solange sich das Inventar nicht ändert); echtes Anfrage-Limit pro Spieler gibt es nicht.
-- Der Auto-Melker ignoriert die Melk-Pause der Kühe (so gewollt, aber stark; Balancing prüfen).
+- Auto-Melker-Bauer: Preis (5.000 Coins) und Tempo (`CowData.Farmer`) nach dem Testen noch abstimmen.
 - Studio ohne API-Zugriff speichert nichts (bewusst); live kickt ein fehlgeschlagenes Laden den Spieler.
 - Beim Verlassen: schlägt das Speichern 3x fehl, gehen die Daten seit dem letzten Autosave (120 s) verloren.

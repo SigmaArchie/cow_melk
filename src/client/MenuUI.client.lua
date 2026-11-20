@@ -5,7 +5,7 @@
 --   Kisten      – Kuh-Kisten für Coins oder Robux öffnen    (Gebäude "KISTEN")
 --   Zucht       – zwei Kühe auswählen, Chancen, Zucht       (Gebäude "ZUCHT-STALL")
 --   Tagesbonus  – Login-Streak und Belohnungen der 7 Tage
---   Auto-Melker – Gamepass kaufen                           (Gebäude "AUTO-MELKER")
+--   Auto-Melker – Bauer einstellen (Coins), Pause / weiter  (Gebäude "AUTO-MELKER")
 --   Werkzeug    – Werkzeug aus dem wechselnden Lager kaufen (Gebäude "WERKZEUG")
 -- Stil und Bausteine kommen aus Theme.lua (Fenster, Knöpfe, Karten, Abzeichen, Balken).
 
@@ -21,6 +21,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local UIBus = require(script.Parent:WaitForChild("UIBus"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
+local FarmerModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("FarmerModel"))
 
 local player = Players.LocalPlayer
 local Colors = Theme.Colors
@@ -1394,49 +1395,174 @@ do
 end
 
 ------------------------------------------------------------------------
--- Auto-Melker
+-- Auto-Melker: Bauer einstellen (FarmerManager), Pause / weiter
 ------------------------------------------------------------------------
 local autoPage = newPage("AutoMilker", "AUTO-MELKER")
 do
+	local farmer = CowData.Farmer
+
+	local function farmerAction(action)
+		local called, ok, result = pcall(function()
+			return Remotes:WaitForChild("FarmerAction", 5):InvokeServer(action)
+		end)
+		if not called then
+			return false, "Keine Antwort vom Server."
+		end
+		return ok == true, result
+	end
+
+	-- Bauer als 3D-Bild (steht, schaut leicht schräg nach vorne)
+	local function farmerView(parent)
+		local view = Instance.new("ViewportFrame")
+		view.Name = "FarmerView"
+		view.Size = UDim2.fromScale(1, 1)
+		view.BackgroundTransparency = 1
+		view.Ambient = Color3.fromRGB(170, 170, 170)
+		view.LightColor = Color3.fromRGB(255, 248, 235)
+		view.LightDirection = Vector3.new(-0.5, -1, 0.6)
+		view.ZIndex = parent.ZIndex + 1
+		view.Parent = parent
+		local model = FarmerModel.Build(CFrame.new())
+		model.Parent = view
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 32
+		camera.CFrame = CFrame.lookAt(Vector3.new(4.2, 4.4, -11), Vector3.new(0, 3.1, 0))
+		camera.Parent = view
+		view.CurrentCamera = camera
+		return view
+	end
+
 	autoPage.Build = function()
 		clear(autoPage.Frame)
+		local hired = player:GetAttribute("HasFarmer") == true
+		local paused = player:GetAttribute("FarmerPaused") == true
 
+		local picture = Theme.panel(autoPage.Frame, {
+			Position = UDim2.fromOffset(0, 8),
+			Size = UDim2.fromOffset(210, 300),
+			BackgroundColor3 = Colors.Card,
+			Radius = Theme.Radius.L,
+		})
+		farmerView(picture)
+
+		local x = 228
 		label(autoPage.Frame, {
-			Position = UDim2.fromOffset(0, 20),
-			Size = UDim2.new(1, 0, 0, 120),
-			TextSize = Theme.TextSize.Heading - 4,
-			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.fromOffset(x, 8),
+			Size = UDim2.new(1, -x, 0, 34),
+			Font = Theme.Font,
+			TextSize = Theme.TextSize.Heading + 2,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Colors.Cream,
+			TextWrapped = false,
+			Text = "🧑‍🌾 " .. farmer.Name,
+		})
+		label(autoPage.Frame, {
+			Position = UDim2.fromOffset(x, 46),
+			Size = UDim2.new(1, -x, 0, 132),
+			Font = Theme.BodyFont,
+			TextSize = Theme.TextSize.Body - 1,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
 			TextColor3 = Colors.SubText,
-			Text = ("Der Auto-Melker melkt alle %d Sekunden jede deiner Kühe – auch während du andere Sachen machst!\n\nEinmal kaufen, für immer behalten."):format(
-				CowData.Config.AutoMilkInterval
-			),
+			Text = (
+				"Er geht auf deiner Weide von Kuh zu Kuh, setzt sich auf den Schemel und melkt – ganz gemütlich "
+				.. "(ca. %d s pro Kuh, dazu der Weg). Selber melken ist viel schneller, und nur dann gibt es "
+				.. "Milch-Mutationen. Seine Milch sammelt er im Eimer „Auto-Melker“ – den verkaufst du wie jeden Eimer."
+			):format(farmer.MilkTime),
 		})
 
-		local owned = player:GetAttribute("HasAutoMilker") == true
-		local ready = CowData.Config.AutoMilkerGamePassId ~= 0
-		local api, buy = button(autoPage.Frame, {
-			Variant = Colors.Teal,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 170),
-			Size = UDim2.fromOffset(280, 56),
-			TextSize = Theme.TextSize.Heading,
-			Text = owned and "Aktiv" or (ready and "R$ Gamepass kaufen" or "R$ bald verfügbar"),
-		})
-		api.SetDisabled(owned or not ready)
-		buy.Activated:Connect(function()
-			if player:GetAttribute("HasAutoMilker") then
-				showStatus("Du hast den Auto-Melker schon!", OK_COLOR)
-				return
+		if not hired then
+			local api, buy = priceButton(autoPage.Frame, {
+				Price = farmer.Price,
+				Position = UDim2.fromOffset(x, 196),
+				Size = UDim2.fromOffset(250, 52),
+			})
+			api.SetDisabled(coins() < farmer.Price)
+			label(autoPage.Frame, {
+				Position = UDim2.fromOffset(x + 262, 196),
+				Size = UDim2.new(1, -(x + 262), 0, 52),
+				Font = Theme.BodyFont,
+				TextSize = Theme.TextSize.Small,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = Colors.SubText,
+				Text = "Einmal einstellen,\narbeitet für immer.",
+			})
+			buy.Activated:Connect(function()
+				if coins() < farmer.Price then
+					showStatus("Nicht genug Coins! Melke und verkaufe mehr Milch.")
+					return
+				end
+				buy.Active = false
+				local ok, message = farmerAction("Hire")
+				buy.Active = true
+				if ok then
+					showStatus(farmer.Name .. " ist eingestellt und geht gleich los!", OK_COLOR)
+				else
+					showStatus(message or "Das hat nicht geklappt.")
+				end
+			end)
+			-- Gamepass (falls eingerichtet): Bauer gratis
+			if CowData.Config.AutoMilkerGamePassId ~= 0 then
+				local _, pass = button(autoPage.Frame, {
+					Variant = Colors.Teal,
+					Position = UDim2.fromOffset(x, 260),
+					Size = UDim2.fromOffset(250, 44),
+					TextSize = Theme.TextSize.Body,
+					Text = "R$ Gamepass: Bauer gratis",
+				})
+				pass.Activated:Connect(function()
+					Remotes.BuyAutoMilker:FireServer()
+				end)
 			end
-			Remotes.BuyAutoMilker:FireServer()
+			return
+		end
+
+		local tag = Theme.tag(autoPage.Frame, {
+			Position = UDim2.fromOffset(x, 192),
+			Color = paused and Colors.Orange or Colors.Green,
+			Text = paused and "☕ Macht Pause" or "✔ Arbeitet",
+		})
+		tag.TextColor3 = Colors.Cream
+		local stats = label(autoPage.Frame, {
+			Position = UDim2.fromOffset(x, 222),
+			Size = UDim2.new(1, -x, 0, 24),
+			Font = Theme.BodyFont,
+			TextSize = Theme.TextSize.Body - 1,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Colors.Text,
+			Text = "",
+		})
+		local _, toggle = button(autoPage.Frame, {
+			Variant = paused and "primary" or "secondary",
+			Position = UDim2.fromOffset(x, 254),
+			Size = UDim2.fromOffset(250, 48),
+			TextSize = Theme.TextSize.Heading - 4,
+			Text = paused and "Weiterarbeiten" or "Pause machen",
+		})
+		toggle.Activated:Connect(function()
+			local ok, message = farmerAction(paused and "Resume" or "Pause")
+			if not ok then
+				showStatus(message or "Das hat nicht geklappt.")
+			end
+		end)
+		task.spawn(function()
+			local ok, info = farmerAction("Info")
+			if ok and type(info) == "table" and stats.Parent then
+				stats.Text = ("Schon gemolken: %s Kühe · %s L Milch"):format(
+					CowData.FormatNumber(info.Milked or 0),
+					CowData.FormatNumber(info.Liters or 0)
+				)
+			end
 		end)
 	end
 
-	player:GetAttributeChangedSignal("HasAutoMilker"):Connect(function()
-		if currentPage == "AutoMilker" then
-			autoPage.Build()
-		end
-	end)
+	for _, attribute in ipairs({ "HasFarmer", "FarmerPaused", "HasAutoMilker" }) do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			if currentPage == "AutoMilker" then
+				autoPage.Build()
+			end
+		end)
+	end
 end
 
 ------------------------------------------------------------------------

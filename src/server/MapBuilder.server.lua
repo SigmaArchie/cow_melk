@@ -18,6 +18,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Palette = require(ReplicatedStorage.Shared:WaitForChild("Palette"))
 local FarmProps = require(script.Parent:WaitForChild("FarmProps"))
 local GearModels = require(ReplicatedStorage.Shared:WaitForChild("GearModels"))
+local FarmerModel = require(ReplicatedStorage.Shared:WaitForChild("FarmerModel"))
 local Map = CowData.Map
 local Pal = Palette.Colors
 local World = Palette.World
@@ -1160,6 +1161,11 @@ local function styleWorkshop(ctx)
 			{ Shape = Enum.PartType.Cylinder }
 		)
 	end
+
+	-- Bauer Sepp (der Auto-Melker, den man hier einstellt) wartet bei den Milchkannen auf Arbeit
+	local figure = FarmerModel.Build(ctx.base * CFrame.new(-7.6, 0, -D / 2 - 1.6) * CFrame.Angles(0, math.rad(25), 0))
+	figure.Name = "FarmerFigure"
+	figure.Parent = ctx.model
 end
 
 -- Stil 5: Werkzeug = Geräteschuppen: Steinsockel, Holzwände, steiles Satteldach mit Wetterhahn,
