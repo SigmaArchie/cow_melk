@@ -7,6 +7,21 @@ nicht gegenseitig Dateien kaputtmachen, gilt das Board in [ARBEIT.md](ARBEIT.md)
 Projekt-Details (Ordner, Remotes, Daten, Stil) stehen in [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md).
 Alle Texte im Spiel und alle Code-Kommentare sind **Deutsch**.
 
+## Für wen arbeitest du?
+
+`git config user.name` zeigt es:
+- `SigmaArchie` oder `Arthur Lehner` → du bist **Archies** Claude.
+- `Maximilian Greifeneder` / `Maximilian GREIFENEDER` → du bist **Maxis** Claude.
+- Etwas anderes → den Nutzer fragen, wer er ist.
+
+## "Was soll ich als Nächstes machen?"
+
+Fragt dein Nutzer das (oder sagt nur "mach weiter"): Board lesen (Schritt 1 unten), dann
+zeigen, was in "Gerade in Arbeit" steht, und die **oberste Aufgabe** aus
+"Als Nächstes – <dein Nutzer>" vorschlagen. Aufgaben aus "Später" nur, wenn die eigene Liste
+leer ist, und nur nach Absprache mit dem anderen. Fertige Aufgaben aus der eigenen Liste
+streichen und nach "Erledigt" schreiben.
+
 ## Vor JEDER neuen Aufgabe (auch kleinen)
 
 1. Neuesten Stand holen:

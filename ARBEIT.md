@@ -10,34 +10,25 @@ geschrieben wird.
 |---|---|---|---|---|
 | – | *(gerade nichts)* | | | |
 
-## Als Nächstes – Archie (stört den Werkzeug-Shop nicht)
+## Als Nächstes – Archie
 
-1. **3D-Modelle für die Werkzeuge** in Blender: Futtereimer, Kuhglocke, Bürste und ein kleiner
-   Werkzeug-Schuppen. Nur neue Dateien: `tools/make_tools.py`, `assets_src/tools/`,
-   `assets/ToolParts.rbxm`, `src/shared/ToolMeshData.lua`.
-   **Absprache mit Maxi:** Teile heißen `Futtereimer`, `Kuhglocke`, `Buerste`, `Schuppen` und
-   liegen in `ReplicatedStorage.Assets.ToolParts`. Maxis Code nimmt sie, wenn es sie gibt,
-   sonst baut er aus Parts.
-2. **Holz-Stil fürs Tutorial** (Melken + Karte sind erledigt): `MilkingClient.client.lua`,
-   `OverviewClient.client.lua`, `TutorialClient.client.lua` (+ evtl. `Theme.lua`).
-   Falls Maxi einen Tutorial-Schritt für Werkzeuge will: vorher hier absprechen.
-3. **Funktionierende Sound-IDs suchen** (Melken, Eimer voll, Musik, Shop öffnen, Fanfare) und
-   unten unter "Notizen" sammeln. In `CowData.lua` eintragen erst, wenn der Werkzeug-Shop gemergt ist.
-4. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
-   die Modelle. Einbau in `MapBuilder` erst nach dem Werkzeug-Shop.
+1. **Holz-Stil fürs Tutorial**: Willkommensfenster und Hinweis-Leiste in `TutorialClient.client.lua`
+   (+ evtl. `Theme.lua`). Falls Maxi einen Tutorial-Schritt für Werkzeuge will: vorher hier absprechen.
+2. **Funktionierende Sound-IDs suchen** (Melken, Eimer voll, Musik, Shop öffnen, Fanfare) und
+   unten unter "Notizen" sammeln. Eintragen in `CowData.lua` macht Maxi (siehe unten).
+3. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
+   die Modelle (`tools/`, `assets/`). Einbau in `MapBuilder` erst nach Absprache.
 
 ## Als Nächstes – Maxi
 
-1. Archies Werkzeug-Modelle einbauen: `ToolModelBuilder` in `GearModels.lua` benutzen
-   (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop in `MapBuilder`),
-   Ersatz aus Parts bleibt. Vorher hier eintragen.
+1. **Archies Werkzeug-Modelle einbauen:** `ToolModelBuilder` in `GearModels.lua` benutzen
+   (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop-Gebäude in
+   `MapBuilder.server.lua`), Ersatz aus Parts bleibt. Wie es geht: siehe "Notizen" unten.
+   Dateien: `GearModels.lua`, `MapBuilder.server.lua`. Vorher hier eintragen.
 2. Danach: Sounds aus den Notizen in `CowData.lua` eintragen.
 
-## Später (erst wenn beide Branches gemergt sind – betrifft fast alles)
+## Später (betrifft fast alles – nur nach Absprache, wenn sonst nichts in Arbeit ist)
 
-- **Blender-Werkzeuge einbauen:** Der Werkzeug-Shop baut seine Modelle in `GearModels.lua` aus Parts. Die fertigen
-  Meshes in `Assets.ToolParts` (Futtereimer, Kuhglocke, Bürste, Schuppen über `ToolModelBuilder`) werden noch nicht
-  benutzt. Absprechen, wer sie in `GearModels.lua` / den Shop-Bau übernimmt.
 - `CowManager.server.lua` in Module aufteilen (Melken, Zucht, Kisten, Plots, Inventar).
 - Anfrage-Limit pro Spieler für alle Remotes (neues Modul `RateLimit.lua`).
 - Deko-Modelle und Shop-Gebäude als Meshes in `MapBuilder` einbauen.
