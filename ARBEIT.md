@@ -8,7 +8,7 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| – | *(gerade nichts)* | | | |
+| Archie | Holz-Stil fürs Tutorial | `feature/holz-tutorial` | `src/client/TutorialClient.client.lua`, `src/client/Theme.lua` | in Arbeit |
 
 ## Als Nächstes – Archie
 
