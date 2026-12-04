@@ -8,15 +8,13 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| Archie | Holz-Stil fürs Tutorial | `feature/holz-tutorial` | `src/client/TutorialClient.client.lua`, `src/client/Theme.lua` | in Arbeit |
+| – | *(gerade nichts)* | | | |
 
 ## Als Nächstes – Archie
 
-1. **Holz-Stil fürs Tutorial**: Willkommensfenster und Hinweis-Leiste in `TutorialClient.client.lua`
-   (+ evtl. `Theme.lua`). Falls Maxi einen Tutorial-Schritt für Werkzeuge will: vorher hier absprechen.
-2. **Funktionierende Sound-IDs suchen** (Melken, Eimer voll, Musik, Shop öffnen, Fanfare) und
+1. **Funktionierende Sound-IDs suchen** (Melken, Eimer voll, Musik, Shop öffnen, Fanfare) und
    unten unter "Notizen" sammeln. Eintragen in `CowData.lua` macht Maxi (siehe unten).
-3. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
+2. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
    die Modelle (`tools/`, `assets/`). Einbau in `MapBuilder` erst nach Absprache.
 
 ## Als Nächstes – Maxi
@@ -36,6 +34,7 @@ geschrieben wird.
 
 ## Erledigt
 
+- Holz-Stil fürs Tutorial: Willkommensfenster, Banner, goldener Pfeil (Archie, PR #7)
 - Auto-Melker als Bauer: Bauer Sepp (NPC) geht auf der eigenen Weide über die Gassen von Kuh zu Kuh,
   setzt sich auf den Schemel und melkt – absichtlich langsam (ca. 25–30 s pro Kuh, ohne Milch-Mutationen).
   Einstellen im Auto-Melker-Shop (5.000 Coins, Gamepass = gratis), Pause/Weiter, Figur vor der Werkstatt
