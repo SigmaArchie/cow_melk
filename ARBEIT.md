@@ -8,13 +8,11 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| Archie | Sound-IDs suchen und prüfen (nur Notizen) | – (direkt auf main) | `ARBEIT.md` (Notizen) | in Arbeit |
+| – | *(gerade nichts)* | | | |
 
 ## Als Nächstes – Archie
 
-1. **Funktionierende Sound-IDs suchen** (Melken, Eimer voll, Musik, Shop öffnen, Fanfare) und
-   unten unter "Notizen" sammeln. Eintragen in `CowData.lua` macht Maxi (siehe unten).
-2. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
+1. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
    die Modelle (`tools/`, `assets/`). Einbau in `MapBuilder` erst nach Absprache.
 
 ## Als Nächstes – Maxi
@@ -23,7 +21,7 @@ geschrieben wird.
    (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop-Gebäude in
    `MapBuilder.server.lua`), Ersatz aus Parts bleibt. Wie es geht: siehe "Notizen" unten.
    Dateien: `GearModels.lua`, `MapBuilder.server.lua`. Vorher hier eintragen.
-2. Danach: Sounds aus den Notizen in `CowData.lua` eintragen.
+2. **Sounds eintragen:** die geprüften IDs aus "Notizen" in `CowData.Config` (5 Felder, sind gerade leer).
 
 ## Später (betrifft fast alles – nur nach Absprache, wenn sonst nichts in Arbeit ist)
 
@@ -34,6 +32,7 @@ geschrieben wird.
 
 ## Erledigt
 
+- Sound-IDs gesucht und in Studio geprüft, Liste unter "Notizen" (Archie)
 - Holz-Stil fürs Tutorial: Willkommensfenster, Banner, goldener Pfeil (Archie, PR #7)
 - Auto-Melker als Bauer: Bauer Sepp (NPC) geht auf der eigenen Weide über die Gassen von Kuh zu Kuh,
   setzt sich auf den Schemel und melkt – absichtlich langsam (ca. 25–30 s pro Kuh, ohne Milch-Mutationen).
@@ -59,4 +58,20 @@ geschrieben wird.
   Modell zurück (PrimaryPart `Root` = Boden-Mitte, Schuppen-Tür zeigt nach -Z wie bei den Shops),
   `ToolModelBuilder.SetSign(schuppen, "WERKZEUGE")` beschriftet das Schild. Zum Animieren: `Buerste_Rolle`
   drehen, `Glocke` pendeln. Ohne `Assets.ToolParts` kommen Ersatz-Blöcke.
-- Sound-IDs: …
+- **Sound-IDs** (am 04.12.2026 in Studio geprüft: alle laden, Länge stimmt). Zum Eintragen in
+  `CowData.Config` (Maxi, Aufgabe 2). Bevorzugt von den lizenzierten Roblox-Partnern
+  ProSoundEffects (PSE) und APMOfficial (APM); Anhören: `https://create.roblox.com/store/asset/<ID>`
+
+  | Feld in CowData.Config | ID | Was | Länge |
+  |---|---|---|---|
+  | `SquirtSoundId` | `rbxassetid://9125995935` | Spritzflasche, kurzer Strahl (PSE) | 1,4 s |
+  | `MilkDoneSoundId` | `rbxassetid://9125703162` | kurzes Platschen (PSE), wird tiefer abgespielt | 0,8 s |
+  | `AmbientSoundId` | `rbxassetid://1839752961` | "Banjo Groove", fröhliche Banjo-Musik (APM), Loop | 68 s |
+  | `ShopOpenSoundId` | `rbxassetid://127488139302452` | Laden-Türglocke ("Shop Bell open") | 2,0 s |
+  | `RareCowSoundId` | `rbxassetid://1844584698` | "Winner", kurze Siegesfanfare (APM) | 4,6 s |
+
+  Ersatz, falls einer nicht gefällt: Spritzer `9125995426` (PSE), Eimer voll `9120501890` (Milchkanne
+  schwappt, PSE), Musik `1841093494` "Country Roads (b)" / `1844701070` "Happy Polka" / Naturgeräusche
+  `9112777821` "Farmland Presence" (PSE), Shop `111424747937311` (Türglocke), Fanfare `1845411858`
+  "Top Prize" (APM). Die vorhandenen `4590662766` (Coins) und `535690488` (Muhen) laden auch.
+  Nicht nehmen: Uploads von Spielmusik (Final Fantasy, Mario Kart usw.) – die werden oft gesperrt.
