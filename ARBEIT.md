@@ -8,36 +8,27 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| Maxi | **Auto-Melker als Bauer**: ein Bauer (NPC) geht auf der eigenen Weide von Kuh zu Kuh und melkt sie langsam (selber melken bleibt schneller). Kauf im Auto-Melker-Shop. | `feature/auto-melker` | neu: `FarmerModel.lua`, `FarmerService.lua`, `FarmerManager.server.lua`, `MilkBridge.lua`, `FarmerClient.client.lua`; klein: `CowData.lua` (Bauer-Werte), `CowManager.server.lua` (Brücke, alter Auto-Melker-Loop raus), `DataService.lua`, `MenuUI.client.lua` (Seite AUTO-MELKER), `WorldAnimator.client.lua` (Kuh bleibt stehen), `MapBuilder.server.lua` (Figur vor der Werkstatt), `default.project.json` | fertig, wartet auf PR |
+| Archie | Holz-Stil fürs Tutorial | `feature/holz-tutorial` | `src/client/TutorialClient.client.lua`, `src/client/Theme.lua` | in Arbeit |
 
-## Als Nächstes – Archie (stört den Werkzeug-Shop nicht)
+## Als Nächstes – Archie
 
-1. **3D-Modelle für die Werkzeuge** in Blender: Futtereimer, Kuhglocke, Bürste und ein kleiner
-   Werkzeug-Schuppen. Nur neue Dateien: `tools/make_tools.py`, `assets_src/tools/`,
-   `assets/ToolParts.rbxm`, `src/shared/ToolMeshData.lua`.
-   **Absprache mit Maxi:** Teile heißen `Futtereimer`, `Kuhglocke`, `Buerste`, `Schuppen` und
-   liegen in `ReplicatedStorage.Assets.ToolParts`. Maxis Code nimmt sie, wenn es sie gibt,
-   sonst baut er aus Parts.
-2. **Holz-Stil fürs Tutorial** (Melken + Karte sind erledigt): `MilkingClient.client.lua`,
-   `OverviewClient.client.lua`, `TutorialClient.client.lua` (+ evtl. `Theme.lua`).
-   Falls Maxi einen Tutorial-Schritt für Werkzeuge will: vorher hier absprechen.
-3. **Funktionierende Sound-IDs suchen** (Melken, Eimer voll, Musik, Shop öffnen, Fanfare) und
-   unten unter "Notizen" sammeln. In `CowData.lua` eintragen erst, wenn der Werkzeug-Shop gemergt ist.
-4. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
-   die Modelle. Einbau in `MapBuilder` erst nach dem Werkzeug-Shop.
+1. **Holz-Stil fürs Tutorial**: Willkommensfenster und Hinweis-Leiste in `TutorialClient.client.lua`
+   (+ evtl. `Theme.lua`). Falls Maxi einen Tutorial-Schritt für Werkzeuge will: vorher hier absprechen.
+2. **Funktionierende Sound-IDs suchen** (Melken, Eimer voll, Musik, Shop öffnen, Fanfare) und
+   unten unter "Notizen" sammeln. Eintragen in `CowData.lua` macht Maxi (siehe unten).
+3. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
+   die Modelle (`tools/`, `assets/`). Einbau in `MapBuilder` erst nach Absprache.
 
 ## Als Nächstes – Maxi
 
-1. Archies Werkzeug-Modelle einbauen: `ToolModelBuilder` in `GearModels.lua` benutzen
-   (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop in `MapBuilder`),
-   Ersatz aus Parts bleibt. Vorher hier eintragen.
+1. **Archies Werkzeug-Modelle einbauen:** `ToolModelBuilder` in `GearModels.lua` benutzen
+   (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop-Gebäude in
+   `MapBuilder.server.lua`), Ersatz aus Parts bleibt. Wie es geht: siehe "Notizen" unten.
+   Dateien: `GearModels.lua`, `MapBuilder.server.lua`. Vorher hier eintragen.
 2. Danach: Sounds aus den Notizen in `CowData.lua` eintragen.
 
-## Später (erst wenn beide Branches gemergt sind – betrifft fast alles)
+## Später (betrifft fast alles – nur nach Absprache, wenn sonst nichts in Arbeit ist)
 
-- **Blender-Werkzeuge einbauen:** Der Werkzeug-Shop baut seine Modelle in `GearModels.lua` aus Parts. Die fertigen
-  Meshes in `Assets.ToolParts` (Futtereimer, Kuhglocke, Bürste, Schuppen über `ToolModelBuilder`) werden noch nicht
-  benutzt. Absprechen, wer sie in `GearModels.lua` / den Shop-Bau übernimmt.
 - `CowManager.server.lua` in Module aufteilen (Melken, Zucht, Kisten, Plots, Inventar).
 - Anfrage-Limit pro Spieler für alle Remotes (neues Modul `RateLimit.lua`).
 - Deko-Modelle und Shop-Gebäude als Meshes in `MapBuilder` einbauen.
@@ -45,6 +36,12 @@ geschrieben wird.
 
 ## Erledigt
 
+- Auto-Melker als Bauer: Bauer Sepp (NPC) geht auf der eigenen Weide über die Gassen von Kuh zu Kuh,
+  setzt sich auf den Schemel und melkt – absichtlich langsam (ca. 25–30 s pro Kuh, ohne Milch-Mutationen).
+  Einstellen im Auto-Melker-Shop (5.000 Coins, Gamepass = gratis), Pause/Weiter, Figur vor der Werkstatt
+  (Maxi, `feature/auto-melker`). Neue Dateien: `FarmerModel.lua`, `FarmerService.lua`,
+  `FarmerManager.server.lua`, `MilkBridge.lua`, `FarmerClient.client.lua`. Details in PROJECT_OVERVIEW.md
+  ("Auto-Melker: Bauer Sepp").
 - Werkzeug-Shop als 5. Shop (Heubündel, Striegel, Futtertrog, Kuhglocke, Goldener Trog, Wetterhahn,
   Wunder-Spray), Werkzeug in der Hotbar, frei auf der Farm aufstellen (wirkt auf Kuh-Plätze im Radius),
   Restzeit-Schild, Studio-Testmodus; Fix: gekaufte Kühe alle auf Feld 1 (Maxi, `feature/werkzeug-shop`).
