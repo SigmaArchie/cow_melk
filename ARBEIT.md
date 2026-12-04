@@ -8,7 +8,7 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| – | *(gerade nichts)* | | | |
+| Maxi | Archies Werkzeug-Modelle einbauen (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop) | `feature/werkzeug-meshes` | `src/shared/GearModels.lua`, `src/server/MapBuilder.server.lua` | in Arbeit |
 
 ## Als Nächstes – Archie
 
