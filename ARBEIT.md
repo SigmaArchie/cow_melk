@@ -10,6 +10,7 @@ geschrieben wird.
 |---|---|---|---|---|
 | Maxi | Archies Werkzeug-Modelle einbauen (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop) | `feature/werkzeug-meshes` | `src/shared/GearModels.lua`, `src/server/MapBuilder.server.lua` | fertig, PR offen |
 | Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | in Arbeit |
+| Archie | 3D-Deko in Blender (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück), erst nur Modelle + Builder | `feature/deko-modelle` | neue Dateien: `tools/make_deco.py`, `assets_src/deco/`, `assets/DecoParts.rbxm`, `src/shared/DecoMeshData.lua`, `src/shared/DecoModelBuilder.lua` | in Arbeit |
 
 ## Als Nächstes – Archie
 
