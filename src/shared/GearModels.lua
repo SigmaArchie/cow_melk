@@ -4,12 +4,17 @@
 --   * Client: Bilder in Shop und Werkzeug-Fenster (ViewportFrame), Vorschau beim Aufstellen
 -- GearModels.Build(gearType, cf, options) baut das Modell auf dem Boden-CFrame cf (Vorderseite -Z).
 --   options.Ghost = true: halb durchsichtig, ohne Licht/Partikel (Vorschau beim Aufstellen)
--- Drehende/schwingende Teile (Wetterhahn, Glocke) haben den Tag "Spinner" (WorldAnimator).
+-- Drehende/schwingende Teile (Wetterhahn, Glocke, Bürstenrolle) haben den Tag "Spinner" (WorldAnimator).
+-- Futtertrog, Kuhglocke und Striegel kommen aus Archies Blender-Modellen (ToolModelBuilder,
+-- Assets.ToolParts: Futtereimer, Kuhglocke, Buerste). Fehlen die, baut GearModels sie wie bisher aus Parts.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Palette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Palette"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Palette = require(Shared:WaitForChild("Palette"))
+local ToolModelBuilder = require(Shared:WaitForChild("ToolModelBuilder"))
+local ToolMeshData = require(Shared:WaitForChild("ToolMeshData"))
 local World = Palette.World
 
 local GearModels = {}
@@ -379,6 +384,99 @@ end
 -- öffentlich
 ------------------------------------------------------------------------
 
+------------------------------------------------------------------------
+-- Blender-Modelle (Archie, tools/make_tools.py). Ein Eintrag hier ersetzt den Parts-Bau oben,
+-- solange die Modelle da sind (ToolModelBuilder.HasModels). Scale: Größe im Spiel.
+-- Moving: Teile, die sich bewegen (eigenes Model mit Tag "Spinner"); Pivot rechnet aus ToolMeshData.
+------------------------------------------------------------------------
+local USE_BLENDER = true -- false = immer die Modelle aus Parts
+
+local MeshParts = ToolMeshData.Parts
+
+local BLENDER = {
+	-- Futtereimer mit Körnern statt Holztrog
+	FeedTrough = { Kind = "Futtereimer", Scale = 1.5 },
+	-- Glocke + Lederband pendeln am Arm (wie die Parts-Glocke: 14° nach jeder Seite)
+	CowBell = {
+		Kind = "Kuhglocke",
+		Scale = 1.1,
+		Sparkles = "Glocke",
+		Moving = {
+			Name = "Bell",
+			Parts = { "Glocke_Band", "Glocke" },
+			-- Aufhängepunkt: Mitte des Rings oben im Band (Ring-Radius 0,2)
+			Pivot = function()
+				local band = MeshParts.Glocke_Band
+				return CFrame.new(MeshParts.Glocke.Center.X, band.Center.Y + band.Size.Y / 2 - 0.2, 0)
+			end,
+			Attributes = { SwingAngle = 14, SpinSpeed = 2.4 },
+		},
+	},
+	-- Kuhbürste am Pfosten: die blaue Rolle dreht sich um ihre senkrechte Achse
+	Brush = {
+		Kind = "Buerste",
+		Scale = 1,
+		Moving = {
+			Name = "Roller",
+			Parts = { "Buerste_Rolle" },
+			Pivot = function()
+				-- Z-Achse nach oben drehen (WorldAnimator dreht um die Z-Achse des Pivots)
+				return CFrame.new(MeshParts.Buerste_Rolle.Center) * CFrame.Angles(math.rad(-90), 0, 0)
+			end,
+			Attributes = { SpinSpeed = 50 },
+		},
+	},
+}
+
+-- Gibt es die Blender-Modelle (und sollen sie benutzt werden)? Auch MapBuilder fragt das (Schuppen).
+function GearModels.HasBlenderModels()
+	return USE_BLENDER and ToolModelBuilder.HasModels()
+end
+
+-- baut das Blender-Werkzeug in "model" (Teile wandern aus dem ToolModelBuilder-Modell herüber).
+-- Gibt das Hauptteil zurück (Root = Boden-Mitte) oder nil.
+local function buildFromBlender(spec, model, cf, options)
+	local tool = ToolModelBuilder.Build(spec.Kind, cf, spec.Scale)
+	if not tool then
+		return nil
+	end
+	local moving = nil
+	if spec.Moving then
+		local pivot = spec.Moving.Pivot()
+		moving = Instance.new("Model")
+		moving.Name = spec.Moving.Name
+		-- Pivot in Spielgröße (Position skalieren, Drehung behalten)
+		local rotation = CFrame.new(pivot.Position):Inverse() * pivot
+		moving.WorldPivot = cf * CFrame.new(pivot.Position * spec.Scale) * rotation
+		for key, value in pairs(spec.Moving.Attributes) do
+			moving:SetAttribute(key, value)
+		end
+		moving.Parent = model
+	end
+	local root = nil
+	for _, part in ipairs(tool:GetChildren()) do
+		if part.Name == "Root" then
+			root = part
+			part.Parent = model
+		elseif moving and table.find(spec.Moving.Parts, part.Name) then
+			part.Parent = moving
+		else
+			part.Parent = model
+		end
+	end
+	tool:Destroy()
+	if moving then
+		CollectionService:AddTag(moving, "Spinner")
+	end
+	if spec.Sparkles and not options.Ghost then
+		local part = model:FindFirstChild(spec.Sparkles, true)
+		if part then
+			sparkles(part, Color3.fromRGB(220, 170, 255), 2, 0.22)
+		end
+	end
+	return root
+end
+
 -- Baut das Modell. Gibt das Model zurück (PrimaryPart = Hauptteil, Pivot = cf).
 function GearModels.Build(gearType, cf, options)
 	options = options or {}
@@ -389,7 +487,13 @@ function GearModels.Build(gearType, cf, options)
 	local model = Instance.new("Model")
 	model.Name = gearType
 	local rng = Random.new(options.Seed or 7)
-	local main = builder(kit(model, cf), options, rng, model, cf)
+	local main = nil
+	if BLENDER[gearType] and GearModels.HasBlenderModels() then
+		main = buildFromBlender(BLENDER[gearType], model, cf, options)
+	end
+	if not main then
+		main = builder(kit(model, cf), options, rng, model, cf)
+	end
 	-- Pivot des Modells = cf (Boden-Mitte). Achtung: Hat ein Model einen PrimaryPart, ignoriert Roblox
 	-- WorldPivot und nimmt den Pivot des PrimaryPart. Ohne PivotOffset würde PivotTo (Vorschau im
 	-- Aufstell-Modus) das Modell um die Lage des Hauptteils versetzen: Tröge sanken samt Wirkungsbereich

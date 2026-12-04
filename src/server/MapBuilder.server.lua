@@ -19,6 +19,8 @@ local Palette = require(ReplicatedStorage.Shared:WaitForChild("Palette"))
 local FarmProps = require(script.Parent:WaitForChild("FarmProps"))
 local GearModels = require(ReplicatedStorage.Shared:WaitForChild("GearModels"))
 local FarmerModel = require(ReplicatedStorage.Shared:WaitForChild("FarmerModel"))
+local ToolModelBuilder = require(ReplicatedStorage.Shared:WaitForChild("ToolModelBuilder"))
+local ToolMeshData = require(ReplicatedStorage.Shared:WaitForChild("ToolMeshData"))
 local Map = CowData.Map
 local Pal = Palette.Colors
 local World = Palette.World
@@ -1168,6 +1170,79 @@ local function styleWorkshop(ctx)
 	figure.Parent = ctx.model
 end
 
+-- Vor dem Werkzeug-Schuppen (beide Varianten): Werkbank mit Amboss, Fass, Werkzeug zum Anschauen.
+-- front = z der Vorderwand, W = Breite des Schuppens
+local function buildToolYard(ctx, front, W)
+	-- Werkbank mit Amboss und Hammer rechts neben der Tür
+	local bench = CFrame.new(5.8, 0, front - 1.1)
+	ctx.part(
+		"Workbench",
+		Vector3.new(3.4, 0.3, 1.4),
+		bench * CFrame.new(0, 2.25, 0),
+		World.Wood,
+		Enum.Material.WoodPlanks
+	)
+	for _, x in ipairs({ -1.45, 1.45 }) do
+		for _, z in ipairs({ -0.5, 0.5 }) do
+			ctx.part(
+				"BenchLeg",
+				Vector3.new(0.25, 2.1, 0.25),
+				bench * CFrame.new(x, 1.05, z),
+				World.WoodDark,
+				Enum.Material.Wood
+			)
+		end
+	end
+	local iron = Color3.fromRGB(70, 74, 82)
+	local tool = World.WoodLight
+	ctx.part("Anvil", Vector3.new(1.1, 0.45, 0.55), bench * CFrame.new(-0.6, 2.85, 0), iron, Enum.Material.Metal, SOFT)
+	ctx.part(
+		"AnvilFoot",
+		Vector3.new(0.6, 0.25, 0.45),
+		bench * CFrame.new(-0.6, 2.52, 0),
+		iron,
+		Enum.Material.Metal,
+		SOFT
+	)
+	ctx.part(
+		"HammerHandle",
+		Vector3.new(1.2, 0.12, 0.12),
+		bench * CFrame.new(0.8, 2.48, 0.1) * CFrame.Angles(0, math.rad(30), 0),
+		tool,
+		Enum.Material.Wood,
+		SOFT
+	)
+	ctx.part(
+		"HammerHead",
+		Vector3.new(0.22, 0.25, 0.5),
+		bench * CFrame.new(1.3, 2.55, 0.4),
+		iron,
+		Enum.Material.Metal,
+		SOFT
+	)
+
+	-- Fass an der Ecke
+	ctx.part(
+		"Barrel",
+		Vector3.new(2, 1.5, 1.5),
+		CFrame.new(W / 2 + 1.2, 1, front + 1.4) * CFrame.Angles(0, 0, math.rad(90)),
+		World.Wood,
+		Enum.Material.Wood,
+		{ Shape = Enum.PartType.Cylinder }
+	)
+
+	-- Schaufenster: echtes Werkzeug aus dem Shop neben dem Schuppen
+	for _, show in ipairs({ { "FeedTrough", -11.6, 20 }, { "CowBell", 11.8, -15 }, { "Brush", -11.4, 160, 6.6 } }) do
+		local model = GearModels.Build(
+			show[1],
+			ctx.base * CFrame.new(show[2], 0, front + (show[4] or 2.4)) * CFrame.Angles(0, math.rad(show[3]), 0)
+		)
+		if model then
+			model.Parent = ctx.model
+		end
+	end
+end
+
 -- Stil 5: Werkzeug = Geräteschuppen: Steinsockel, Holzwände, steiles Satteldach mit Wetterhahn,
 -- Mistgabel/Schaufel/Rechen an der Wand, Werkbank mit Amboss, Werkzeug aus dem Shop als Schaufenster
 local function styleToolShed(ctx)
@@ -1279,73 +1354,37 @@ local function styleToolShed(ctx)
 		)
 	end
 
-	-- Werkbank mit Amboss und Hammer rechts neben der Tür
-	local bench = CFrame.new(5.8, 0, front - 1.1)
+	buildToolYard(ctx, front, W)
+end
+
+-- Stil 5b: Werkzeug = Archies Werkzeug-Schuppen aus Blender (ToolModelBuilder, Assets.ToolParts):
+-- Bretterwände, rotes Schindeldach, grüne Doppeltür, weiße Fensterrahmen, Schild über der Tür.
+-- Gibt es die Modelle nicht, baut styleToolShed den Schuppen wie bisher aus Parts.
+local function styleToolShedBlender(ctx)
+	local data = ToolMeshData.Parts
+	local wall = data.Schuppen_Wand.Size
+	-- der Schuppen ist kleiner als die anderen Gebäude: Hinweis und Verkäufer stehen näher an der Tür
+	ctx.W, ctx.D = wall.X, wall.Z + 1
 	ctx.part(
-		"Workbench",
-		Vector3.new(3.4, 0.3, 1.4),
-		bench * CFrame.new(0, 2.25, 0),
-		World.Wood,
+		"Floor",
+		Vector3.new(wall.X - 1, 0.4, wall.Z - 1),
+		CFrame.new(0, 0.2, 0),
+		Color3.fromRGB(165, 124, 86),
 		Enum.Material.WoodPlanks
 	)
-	for _, x in ipairs({ -1.45, 1.45 }) do
-		for _, z in ipairs({ -0.5, 0.5 }) do
-			ctx.part(
-				"BenchLeg",
-				Vector3.new(0.25, 2.1, 0.25),
-				bench * CFrame.new(x, 1.05, z),
-				World.WoodDark,
-				Enum.Material.Wood
-			)
-		end
+	local shed = ToolModelBuilder.Build("Schuppen", ctx.base)
+	shed.Name = "Shed"
+	ToolModelBuilder.SetSign(shed, ctx.opts.Icon .. " " .. ctx.opts.Title)
+	shed.Parent = ctx.model
+	-- Wetterhahn auf dem First (der First läuft über die Mitte von vorne nach hinten)
+	local roof = data.Schuppen_Dach
+	local vane = GearModels.Build("WeatherVane", ctx.base * CFrame.new(0, roof.Center.Y + roof.Size.Y / 2 - 0.4, 3))
+	if vane then
+		vane.Name = "RoofVane"
+		vane.Parent = ctx.model
 	end
-	local iron = Color3.fromRGB(70, 74, 82)
-	ctx.part("Anvil", Vector3.new(1.1, 0.45, 0.55), bench * CFrame.new(-0.6, 2.85, 0), iron, Enum.Material.Metal, SOFT)
-	ctx.part(
-		"AnvilFoot",
-		Vector3.new(0.6, 0.25, 0.45),
-		bench * CFrame.new(-0.6, 2.52, 0),
-		iron,
-		Enum.Material.Metal,
-		SOFT
-	)
-	ctx.part(
-		"HammerHandle",
-		Vector3.new(1.2, 0.12, 0.12),
-		bench * CFrame.new(0.8, 2.48, 0.1) * CFrame.Angles(0, math.rad(30), 0),
-		tool,
-		Enum.Material.Wood,
-		SOFT
-	)
-	ctx.part(
-		"HammerHead",
-		Vector3.new(0.22, 0.25, 0.5),
-		bench * CFrame.new(1.3, 2.55, 0.4),
-		iron,
-		Enum.Material.Metal,
-		SOFT
-	)
-
-	-- Fass an der Ecke
-	ctx.part(
-		"Barrel",
-		Vector3.new(2, 1.5, 1.5),
-		CFrame.new(W / 2 + 1.2, 1, front + 1.4) * CFrame.Angles(0, 0, math.rad(90)),
-		World.Wood,
-		Enum.Material.Wood,
-		{ Shape = Enum.PartType.Cylinder }
-	)
-
-	-- Schaufenster: echtes Werkzeug aus dem Shop neben dem Schuppen
-	for _, show in ipairs({ { "FeedTrough", -11.6, 20 }, { "CowBell", 11.8, -15 } }) do
-		local model = GearModels.Build(
-			show[1],
-			ctx.base * CFrame.new(show[2], 0, front + 2.4) * CFrame.Angles(0, math.rad(show[3]), 0)
-		)
-		if model then
-			model.Parent = ctx.model
-		end
-	end
+	buildInnerLight(ctx, data.Schuppen_Wand.Size.Y * 0.6)
+	buildToolYard(ctx, -wall.Z / 2, wall.X)
 end
 
 local STYLES = {
@@ -1353,7 +1392,13 @@ local STYLES = {
 	CrateShop = styleStall,
 	BreedingBarn = styleStable,
 	AutoMilkerShop = styleWorkshop,
-	GearShop = styleToolShed,
+	GearShop = function(ctx)
+		if GearModels.HasBlenderModels() then
+			styleToolShedBlender(ctx)
+		else
+			styleToolShed(ctx)
+		end
+	end,
 }
 
 -- base: Boden-Mitte des Gebäudes, Vorderseite (Tür) zeigt nach -Z

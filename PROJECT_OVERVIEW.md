@@ -25,7 +25,7 @@ tools/make_tools.py         Blender-Script: Futtereimer, Kuhglocke, Bürste, Wer
 assets_src/CowModell.fbx    exportierte Kuh (33 Teile); die .blend-Datei liegt NICHT im Repo
 assets/CowModel.rbxm        -> ReplicatedStorage.Assets.CowModel (Blender-Kuh, 9,8 KB; Inhalt noch nicht in Studio geprüft)
 assets/PropParts.rbxm       -> Assets.PropParts: 10 MeshParts für Schemel und Eimer (in Studio importiert und geprüft)
-assets/ToolParts.rbxm       -> Assets.ToolParts: 14 MeshParts für Werkzeuge + Schuppen (noch nicht im Spiel benutzt)
+assets/ToolParts.rbxm       -> Assets.ToolParts: 14 MeshParts für Werkzeuge + Schuppen (GearModels: Futtertrog/Kuhglocke/Striegel, MapBuilder: Werkzeug-Shop)
 src/shared/  -> ReplicatedStorage.Shared
   CowData.lua               alle Spielwerte, Kuh-Arten, Shop-Lager, Milch-Mutationen, Wetter, Zucht, Kisten, Karte, Shops, Sounds
   Palette.lua               gemeinsame Farben, Schriften, Welt- und Seltenheitsfarben (Client UND Server; Theme.lua liest hier)
@@ -33,7 +33,7 @@ src/shared/  -> ReplicatedStorage.Shared
   PropMeshData.lua          ERZEUGT von tools/make_props.py: Größe + Mittelpunkt der PropParts-Teile
   ToolMeshData.lua          ERZEUGT von tools/make_tools.py: Größe + Mittelpunkt der ToolParts-Teile
   ToolModelBuilder.lua      Build("Futtereimer"|"Kuhglocke"|"Buerste"|"Schuppen", cframe), SetSign(schuppen, text)
-  GearModels.lua            3D-Modelle fürs Werkzeug (Heu, Striegel, Futtertrog, Kuhglocke, Goldener Trog, Wetterhahn, Spray)
+  GearModels.lua            3D-Modelle fürs Werkzeug: Futtertrog, Kuhglocke, Striegel aus Blender (ToolModelBuilder), sonst Parts; Heu, Goldener Trog, Wetterhahn, Spray aus Parts
   FarmerModel.lua           Auto-Melker-Bauer aus Parts (Gruppen mit Gelenken) + Wege als Text kodieren / abtasten
 src/server/  -> ServerScriptService.Server
   DataService.lua           DataStore laden/speichern + API für alle Server-Scripts
@@ -207,7 +207,7 @@ Wachstumszeit nach Stufe der Art (`TimeByTier`): 5 / 8 / 12 / 18 / 25 / 30 / 40 
 Alles dreht sich um die Kartenmitte (0, 0, 0). Winkel im Uhrzeigersinn von Norden (+Z): Position = Radius · (sin w, 0, cos w). Vorschau-Bilder (gerendert ohne Studio): `assets_src/previews/umbau/`.
 
 - **Marktplatz** (rund, Radius 64, Folder `Hub`): Milch-Brunnen in der Mitte, Ring-Weg darum, Gassen zu den Feldwegen (0°, 60°, ...) und zu den Shop-Türen, **Dorfbaum** (hinter dem Werkzeug-Shop, 90°), **Pavillon** (270°), Spawn, Wegweiser zu den Shops, Bänke, runde Blumenbeete, Laternen.
-- **Shop-Gebäude** rund um den Brunnen (Radius 40, Tür zum Brunnen): Kuh-Shop 330°, Zucht-Stall 30°, Werkzeug 90°, Kisten 150°, Auto-Melker 210° (`CowData.Map.Shops`, Lage über `CowData.GetShopCFrame`). Stile: Kuh-Shop = Scheune (Gambrel-Dach, Scheunentore), Kisten = offener Marktstand mit gestreiftem Dach und Kistenstapeln, Zucht-Stall = gemütlicher Stall (Blumenkästen, Heu, Trog), Auto-Melker = Werkstatt aus Metall mit Silo und Schornstein, Werkzeug = Geräteschuppen mit Steinsockel, steilem Dach, Esse und Wetterhahn, Mistgabel/Schaufel/Rechen an der Wand, Werkbank mit Amboss, Futtertrog und Kuhglocke als Schaufenster. Alle: Grundfläche ca. 20×16, Tür vorne (−Z), Holzschild (Symbol + Name), winkender NPC mit Strohhut, Hinweis "Klicken zum Öffnen", Klick → `OpenShop`, Teleport-Punkt 9 Studs vor der Tür.
+- **Shop-Gebäude** rund um den Brunnen (Radius 40, Tür zum Brunnen): Kuh-Shop 330°, Zucht-Stall 30°, Werkzeug 90°, Kisten 150°, Auto-Melker 210° (`CowData.Map.Shops`, Lage über `CowData.GetShopCFrame`). Stile: Kuh-Shop = Scheune (Gambrel-Dach, Scheunentore), Kisten = offener Marktstand mit gestreiftem Dach und Kistenstapeln, Zucht-Stall = gemütlicher Stall (Blumenkästen, Heu, Trog), Auto-Melker = Werkstatt aus Metall mit Silo und Schornstein, Werkzeug = Archies Werkzeug-Schuppen aus Blender (`ToolModelBuilder.Build("Schuppen")`, Schild über `SetSign`) mit Wetterhahn auf dem First; fehlen die Blender-Teile, der Geräteschuppen aus Parts (Steinsockel, steiles Dach, Esse, Mistgabel/Schaufel/Rechen an der Wand). Davor Werkbank mit Amboss, Fass und Futtertrog, Kuhglocke, Striegel als Schaufenster. Alle: Grundfläche ca. 20×16, Tür vorne (−Z), Holzschild (Symbol + Name), winkender NPC mit Strohhut, Hinweis "Klicken zum Öffnen", Klick → `OpenShop`, Teleport-Punkt 9 Studs vor der Tür.
 - **Landschaft** (Folder `Countryside`): Feldwege vom Platz zu jedem Farm-Tor, Ringweg (Radius 108) vor den Toren, Wiese mit Bäumen/Büschen/Blumen. In den Lücken zwischen den Farmen (30°, 90°, ...) je ein Thema links/rechts eines Pfads: Windmühle (Flügel drehen sich, Tag `Spinner`) + Weizenfeld, Teich mit Enten und Steg, Apfel-Obstgarten, Kürbisbeet mit Vogelscheuche, Blumenfeld mit Bienenstöcken und Sonnenblumen, Traktor + Heu; dazu Hecken aus Bäumen entlang der Farm-Zäune. Waldrand hinter den Farmen, **Hügel** (`Hills`) ganz außen (Radius > 600).
 - **Farmen** (Bauernhöfe, `FarmBuilder.lua`) im Kreis: bis 6 Spieler im inneren Ring (Mitte bei Radius 185, 0°, 60°, ...; Tor bei Radius 115 zeigt zum Platz), ab Spieler 7 ein zweiter Ring (Radius 350, in den Lücken). Lokale Koordinaten: x −54..54, z −70..70, Tor bei +Z.
   - **Hof** (z 32..70): Steinpfeiler-Tor mit Namensschild (Part `Sign` direkt in `Decor`, vom Tutorial gebraucht) und Laternen, Weg, Hofplatz aus Erde, rote **Scheune** mit Mansarddach und **Silo** (links), Traktor, Schubkarre, Heuballen, Kisten, Baum + Bank, **Milch-Verkaufsstation** (ProximityPrompt F), Brunnen, Milchkannen, **Bauernhaus**, Hühnerstall mit Hühnern, Karren, Blumenbeete, Briefkasten; am Weide-Zaun Wassertrog und Heuraufe.
@@ -220,7 +220,7 @@ Alles dreht sich um die Kartenmitte (0, 0, 0). Winkel im Uhrzeigersinn von Norde
 
 ## Werkzeug-Shop (wie der Gear-Shop in Grow a Garden)
 
-Daten in `CowData.Gears` / `CowData.GearShop` / `CowData.GearSettings`, Logik in `GearService` (nur Daten, getestet), Server in `GearManager`, Oberfläche in `MenuUI` (Seite "Gear") und `GearClient`. Vorschau-Bilder: `assets_src/previews/werkzeug/`.
+Daten in `CowData.Gears` / `CowData.GearShop` / `CowData.GearSettings`, Logik in `GearService` (nur Daten, getestet), Server in `GearManager`, Oberfläche in `MenuUI` (Seite "Gear") und `GearClient`. Modelle: `GearModels` – Futtertrog = Futtereimer, Kuhglocke und Striegel = Kuhbürste am Pfosten kommen aus Archies Blender-Teilen (`ToolModelBuilder`, `Assets.ToolParts`; die Glocke pendelt, die Bürstenrolle dreht sich, Tag `Spinner`). Fehlen die Teile (oder `USE_BLENDER = false` in GearModels), baut GearModels sie wie vorher aus Parts. Vorschau-Bilder: `assets_src/previews/werkzeug/`.
 
 - **Lager** wie beim Kuh-Shop: alle 5 Minuten neu, in allen Servern gleich (`CowData.RollGearStock`), jeder Spieler darf bis zur Lager-Menge kaufen (`GearStock`). Seltenes (ab 10.000 Coins) wird im Server angesagt.
 - **Hotbar:** gekauftes Werkzeug kommt als Stapel (Bild + Anzahl) auf einen freien Hotbar-Platz (`GearService.AutoHotbar`), Kühe und Eimer gehen vor. Im Werkzeug-Fenster "+ Hotbar" / "– Hotbar". Platz anklicken bzw. Zahl drücken = Werkzeug in die Hand (`UIBus.SelectGear`); leerer Stapel gibt den Platz frei.
