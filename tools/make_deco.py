@@ -6,7 +6,7 @@ Aufruf (im Projektordner):
 
 Ergebnis:
     assets_src/deco/Deko.blend          zum Weiterbearbeiten
-    assets_src/deco/DecoParts.fbx       für den Roblox-3D-Importer -> als assets/DecoParts.rbxm speichern
+    assets_src/deco/DecoParts.fbx       für den Roblox-3D-Importer -> assets/DecoParts.rbxmx (siehe tools/extract_model.py)
     assets_src/previews/deko.png        Vorschau
     src/shared/DecoMeshData.lua         Größe + Mittelpunkt jedes Teils, welche Teile zu welcher Deko gehören
 
