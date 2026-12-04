@@ -8,7 +8,7 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| – | *(gerade nichts)* | | | |
+| Archie | Sound-IDs suchen und prüfen (nur Notizen) | – (direkt auf main) | `ARBEIT.md` (Notizen) | in Arbeit |
 
 ## Als Nächstes – Archie
 
