@@ -116,7 +116,7 @@ local banner = Theme.panel(gui, {
 	Size = UDim2.fromOffset(0, 0),
 	AutomaticSize = Enum.AutomaticSize.XY,
 	BackgroundColor3 = Colors.Panel,
-	OutlineColor = Colors.Blue,
+	OutlineColor = Colors.Outline,
 	Outline = Theme.Stroke.Normal,
 	Visible = false,
 	Radius = Theme.Radius.L,
@@ -134,8 +134,8 @@ local bannerStep = Theme.label(banner, {
 	Size = UDim2.fromOffset(0, 16),
 	AutomaticSize = Enum.AutomaticSize.X,
 	Font = Theme.BodyFont,
-	TextSize = Theme.TextSize.Small,
-	TextColor3 = Colors.Blue,
+	TextSize = Theme.TextSize.Small + 1,
+	TextColor3 = Colors.Gold,
 	Text = "",
 })
 local bannerText = Theme.label(banner, {
@@ -159,11 +159,11 @@ local arrow = Theme.label(gui, {
 	Size = UDim2.fromOffset(90, 90),
 	Font = Enum.Font.GothamBlack,
 	TextSize = 76,
-	TextColor3 = Colors.Blue,
+	TextColor3 = Colors.Gold,
 	TextXAlignment = Enum.TextXAlignment.Center,
 	Text = "▼",
 	Visible = false,
-	Outline = 1.5,
+	Outline = 4,
 })
 local arrowScale = Instance.new("UIScale")
 arrowScale.Parent = arrow
@@ -299,21 +299,31 @@ local function showWelcome()
 		ZIndex = 22,
 		Radius = Theme.Radius.XL,
 		Outline = Theme.Stroke.Normal,
-		OutlineColor = Colors.Blue,
+		OutlineColor = Colors.Outline,
+	})
+	Theme.woodPlanks(card, 430, 40)
+	Theme.grassStrip(card, 480, 40, 3, Theme.Radius.XL)
+	Theme.titleSign(card, {
+		Title = "COW FARM",
+		Color = Colors.Gold,
+		Position = UDim2.new(0.5, 0, 0, 10),
+		MinWidth = 240,
+		MaxWidth = 400,
+		ZIndex = 26,
 	})
 
 	-- hüpfende Kuh (gezeichnetes Symbol)
 	local bounce = Instance.new("Frame")
 	bounce.AnchorPoint = Vector2.new(0.5, 0)
-	bounce.Position = UDim2.new(0.5, 0, 0, 22)
-	bounce.Size = UDim2.fromOffset(100, 100)
+	bounce.Position = UDim2.new(0.5, 0, 0, 44)
+	bounce.Size = UDim2.fromOffset(90, 90)
 	bounce.BackgroundTransparency = 1
 	bounce.ZIndex = 23
 	bounce.Parent = card
-	Theme.cowIcon(bounce, 92, UDim2.fromScale(0.5, 0.5), Color3.new(1, 1, 1), Color3.fromRGB(30, 30, 35))
+	Theme.cowIcon(bounce, 84, UDim2.fromScale(0.5, 0.5), Color3.new(1, 1, 1), Color3.fromRGB(30, 30, 35))
 	game:GetService("TweenService")
 		:Create(bounce, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-			Position = UDim2.new(0.5, 0, 0, 10),
+			Position = UDim2.new(0.5, 0, 0, 34),
 			Rotation = 6,
 		})
 		:Play()
@@ -330,20 +340,29 @@ local function showWelcome()
 			Text = text,
 		})
 	end
-	cardText("Willkommen bei COW FARM!", 134, 30, Theme.Font)
-	cardText("Du hast eine GRATIS Kuh bekommen.", 178, 20, Theme.Font, Colors.Blue)
-	-- der Weg durchs Spiel in einer Zeile
+	cardText("Willkommen auf deiner Farm!", 140, 28, Theme.Font)
+	cardText("Du hast eine GRATIS Kuh bekommen.", 180, 20, Theme.Font, Colors.Gold)
+	-- der Weg durchs Spiel in einem dunklen, eingelassenen Holzfeld
+	local path = Theme.panel(card, {
+		Name = "Path",
+		Position = UDim2.fromOffset(24, 220),
+		Size = UDim2.new(1, -48, 0, 50),
+		BackgroundColor3 = Colors.Deep,
+		Radius = 8,
+		Outline = 2.5,
+		OutlineColor = Colors.Outline,
+	})
+	Theme.label(path, {
+		Size = UDim2.fromScale(1, 1),
+		Font = Theme.BodyFont,
+		TextSize = 16,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "Melken  ›  Verkaufen  ›  Zweite Kuh kaufen  ›  Zucht & Kisten",
+	})
 	cardText(
-		"Melken  >  Verkaufen  >  Zweite Kuh kaufen  >  Zucht & Kisten",
-		218,
-		16,
-		Theme.BodyFont,
-		Colors.SubText,
-		44
-	)
-	cardText(
-		"Der Pfeil zeigt dir jeden Schritt. Unten links kannst du das Tutorial überspringen.",
-		268,
+		"Der goldene Pfeil zeigt dir jeden Schritt. Unten links kannst du das Tutorial überspringen.",
+		280,
 		14,
 		Theme.TextFont,
 		Colors.SubText,
