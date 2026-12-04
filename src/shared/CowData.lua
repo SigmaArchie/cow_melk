@@ -26,18 +26,17 @@ CowData.Config = {
 	MinPullInterval = 0.1, -- schnellste erlaubte Zug-Rate (Anti-Cheat)
 	MilkingAnimationId = 0, -- optional: eigene Animation-ID (0 = keine)
 	-- Sounds (Roblox-Asset-IDs). Leerer Text = Sound aus.
-	-- 5857005819 ist KEIN Sound (Studio: "Asset type does not match") -> aus, bis eine echte ID da ist
-	SquirtSoundId = "", -- bei jedem Zug
-	MilkDoneSoundId = "", -- Eimer voll (tiefer abgespielt)
+	-- Die IDs ohne Kommentar-Quelle hat Archie am 04.12.2026 in Studio geprüft (laden, Länge stimmt);
+	-- Liste mit Ersatz-IDs: ARBEIT.md, "Notizen". PSE = ProSoundEffects, APM = APMOfficial (lizenziert).
+	SquirtSoundId = "rbxassetid://9125995935", -- bei jedem Zug: Spritzflasche, kurzer Strahl (PSE, 1,4 s)
+	MilkDoneSoundId = "rbxassetid://9125703162", -- Eimer voll: kurzes Platschen (PSE, 0,8 s), tiefer abgespielt
 	SellSoundId = "rbxassetid://4590662766", -- Coins beim Verkaufen
 	CoinSoundId = "rbxassetid://4590662766", -- Coins-Zähler steigt (HUD)
-	-- 1843671818 ist KEIN Sound (Studio: "Asset type does not match") -> aus, bis eine echte ID da ist
-	AmbientSoundId = "", -- Hintergrund-Musik (Loop)
+	AmbientSoundId = "rbxassetid://1839752961", -- Hintergrund-Musik (Loop): "Banjo Groove" (APM, 68 s)
 	MooSoundId = "rbxassetid://535690488", -- Kuh muht (alle 15-30 s pro Kuh)
 	NewCowSoundId = "rbxassetid://4590662766", -- neue Kuh auf der Farm
-	-- noch keine funktionierenden IDs ("swoosh.wav" ist gesperrt) -> aus, bis eine echte ID da ist
-	ShopOpenSoundId = "", -- Shop-Fenster öffnet
-	RareCowSoundId = "", -- Fanfare für Episch und besser
+	ShopOpenSoundId = "rbxassetid://127488139302452", -- Shop-Fenster öffnet: Laden-Türglocke (2,0 s)
+	RareCowSoundId = "rbxassetid://1844584698", -- Fanfare für Episch und besser: "Winner" (APM, 4,6 s)
 
 	AutoMilkerGamePassId = 0, -- >>> HIER die echte Gamepass-ID eintragen <<< (Gamepass = Bauer gratis)
 
