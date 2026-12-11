@@ -9,6 +9,7 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Schritt 1 Server: Mist + Biogas (Schnittstelle unten) | `feature/mist-biogas` | neu: `src/server/ManureService.lua`, `src/server/ManureManager.server.lua`; kleine Ergänzungen: `src/server/DataService.lua`, `src/server/FarmBuilder.lua`, `src/server/CowManager.server.lua`, `src/shared/CowData.lua`, `default.project.json` | in Arbeit |
+| Archie | Modell Mutations-Maschine + `MutationMachineBuilder`, Maschine leuchtet beim Drehen | `feature/mutations-maschine` | neu: `tools/make_machine.py`, `assets_src/machine/`, `assets/MachineParts.rbxmx`, `src/shared/MachineMeshData.lua`, `src/shared/MutationMachineBuilder.lua`; geändert: `src/client/UpgradeClient.client.lua` | in Arbeit |
 
 ## Cow Farm 2.0 – der Plan
 
@@ -60,6 +61,9 @@ Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster ruf
   Attribut `Mutation` (Aussehen macht später Archie in `CowModelBuilder`).
 - Fenster öffnen: Server schickt `Remotes.OpenShop:FireClient(player, "Upgrades")` bzw. `"Mutation"`
   (z. B. ProximityPrompt an Biogasanlage/Maschine); der HUD-Knopf HOF (Taste U) öffnet Upgrades.
+- **Maschine aufstellen (Maxi, Schritt 2):** `MutationMachineBuilder.Build(cframe)` (Archie) gibt Model
+  `MutationMachine` mit Teil `InteractPoint` (dort ProximityPrompt „Mutation“ → `OpenShop(player, "Mutation")`).
+  Am besten neben die Biogasanlage. Der Client lässt die nächste Maschine beim Drehen blitzen und leuchten.
 - **Milchkanne:** Spieler-Attribute `Milk` (gibt es) und `MilkCapacity` (neu, Start 200). HUD zeigt „120/200“.
 
 ## Als Nächstes – Archie
