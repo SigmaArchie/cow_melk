@@ -10,28 +10,74 @@ geschrieben wird.
 |---|---|---|---|---|
 | Maxi | Archies Werkzeug-Modelle einbauen (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop) | `feature/werkzeug-meshes` | `src/shared/GearModels.lua`, `src/server/MapBuilder.server.lua` | fertig, PR offen |
 | Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | in Arbeit |
+| Archie | Schritt 1: 3D-Modelle Biogasanlage, Kuhfladen, Schubkarre + BiogasModelBuilder | `feature/biogas-modelle` | neue Dateien: `tools/make_biogas.py`, `assets_src/biogas/`, `assets/BiogasParts.rbxmx`, `src/shared/BiogasMeshData.lua`, `src/shared/BiogasModelBuilder.lua` | in Arbeit |
+
+## Cow Farm 2.0 – der Plan
+
+Das neue Spielprinzip steht im Konzept **"Cow Farm 2.0 – neues Spielprinzip"**
+(https://claude.ai/artifact/UZCRuDD52A79MoSySmdbk3, von Archie, Lehrer und Maxi abgestimmt am 11.12.2026):
+Kühe machen Mist → einsammeln (Schubkarre) → Biogasanlage → Strom ⚡ → Hof-Upgrades und Mutations-Maschine.
+Liegender Mist senkt die Milch (−10 % pro Fladen, höchstens −50 %). Werkzeug-Shop, Hotbar und Milch-Eimer
+als Gegenstände fallen weg, statt Raster gibt es einen Stall mit Boxen. Gebaut wird in 5 Schritten,
+**Archie** macht vor allem Modelle und Oberfläche (`tools/`, `assets/`, `src/client/`), **Maxi** Server und
+Daten (`src/server/`, `CowData`, `default.project.json`).
+
+### Schritt 1: Mist + Biogas – Schnittstelle (beide halten sich daran)
+
+So reden Server (Maxi) und Client (Archie) miteinander. Ändert einer etwas daran, hier zuerst eintragen.
+
+- **Spieler-Attribute** (setzt nur der Server): `Power` (Strom ⚡), `CartManure` (Mist in der Schubkarre),
+  `CartCapacity` (Start 25), `MagnetRadius` (Start 4).
+- **Kuhfladen** liegen im Ordner `Manure` im Plot des Spielers (`Workspace.CowFarmLayout.Plots.<Plot>.Manure`).
+  Jeder ist ein Model mit Tag `Manure` und Attributen `Amount` (Mist), `Golden` (bool), `OwnerUserId`.
+  Der Server baut ihn mit `BiogasModelBuilder.BuildManure(cframe, golden)` (Archie, Ersatz aus Parts eingebaut).
+- **Einsammeln entscheidet der Server:** Er prüft alle 0,2 s den Abstand Charakter ↔ Fladen (`MagnetRadius`),
+  zählt `CartManure` hoch (nicht über `CartCapacity`), löscht den Fladen und schickt
+  `Remotes.ManureCollected:FireClient(player, amount, golden, position)` (neues RemoteEvent, S→C).
+  Der Client macht nur den Effekt (Fladen fliegt zur Figur, „plopp“, „+3 Mist“).
+- **Kuh dreckig:** Der Server setzt am Kuh-Modell das Attribut `Dirty` (0–5 = Fladen neben dieser Kuh)
+  und rechnet beim Melken −10 % pro Fladen. Fliegen und rotes „Dreckig −30 %“ macht der Client.
+- **Biogasanlage:** `BiogasModelBuilder.BuildPlant(cframe)` (Archie) gibt ein Model mit PrimaryPart `Root`
+  (Boden-Mitte, Vorderseite −Z) und den Teilen `DepositPoint` (dort kommt der ProximityPrompt „Abladen“ hin,
+  baut der Server) und `Kuppel`. Der Server setzt am Anlagen-Model die Attribute `Tank` (Mist, der noch
+  verarbeitet wird) und `TankMax`; der Client lässt die Kuppel danach leuchten und füllen.
+- **Abladen:** ProximityPrompt (Server) → `CartManure` → `Tank`, die Anlage macht 1 Mist/s zu 1 ⚡ (`Power`).
 
 ## Als Nächstes – Archie
 
-1. **Doku nachtragen:** `PROJECT_OVERVIEW.md` um `make_deco.py`, `extract_model.py`, `DecoParts`,
-   `DecoModelBuilder` ergänzen, sobald Maxis Werkzeug-Meshes-PR gemergt ist (der ändert die Datei).
+1. **Schritt 1 Modelle:** Biogasanlage, Kuhfladen (normal + golden), Schubkarre in Blender
+   (`tools/make_biogas.py`, `assets/BiogasParts.rbxmx`, `src/shared/BiogasMeshData.lua`,
+   `src/shared/BiogasModelBuilder.lua`). **in Arbeit**
+2. **Schritt 1 Client:** `src/client/ManureClient.client.lua` (neu: Fladen-Sog-Effekt, „plopp“, Fliegen an
+   dreckigen Kühen, Kuppel füllen), HUD in `CoinDisplay.client.lua`: Strom ⚡ und Schubkarre „12/25“.
+3. **Schritt 2 Oberfläche:** Fenster HOF-UPGRADES und MUTATIONS-MASCHINE, Milchkanne im HUD,
+   Modell der Mutations-Maschine.
+4. Doku in `PROJECT_OVERVIEW.md` (Deko, Biogas), sobald niemand sonst die Datei offen hat.
 
 ## Als Nächstes – Maxi
 
-1. **Archies Werkzeug-Modelle einbauen:** `ToolModelBuilder` in `GearModels.lua` benutzen
-   (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop-Gebäude in
-   `MapBuilder.server.lua`), Ersatz aus Parts bleibt. Wie es geht: siehe "Notizen" unten.
-   Dateien: `GearModels.lua`, `MapBuilder.server.lua`. Vorher hier eintragen.
-2. **Sounds eintragen:** die geprüften IDs aus "Notizen" in `CowData.Config` (5 Felder, sind gerade leer).
+0. **Alte Branches abschließen:** `feature/sounds` fertig machen und als PR mergen (die Sounds bleiben).
+   `feature/werkzeug-meshes` **nicht mehr mergen**, weil der Werkzeug-Shop wegfällt – Branch löschen.
+1. **Schritt 1 Server** (Schnittstelle oben): neue Module `src/server/ManureService.lua` (Regeln, nur Daten)
+   und `src/server/ManureManager.server.lua` (Fladen fallen lassen alle 30 s pro ausgewachsener Kuh,
+   3 Mist bei Holstein, mehr bei seltenen; höchstens 5 pro Kuh; 1 % golden = 25-fach; Einsammeln per Abstand;
+   Abladen + Biogas 1 Mist/s), `Power`/`CartManure` speichern in `DataService`, Biogasanlage auf jede Farm in
+   `FarmBuilder` (`BiogasModelBuilder.BuildPlant`), Milch-Abzug für `Dirty` in `CowManager`,
+   RemoteEvent `ManureCollected` in `default.project.json`, Werte in `CowData`.
+2. **Schritt 2 Server:** `UpgradeService` (Hof-Upgrades für Strom, Werte in `CowData`), Mutations-Maschine
+   (Chancen fest, nicht vom Wetter, Pech-Schutz nach 5 Nieten), Milchkanne statt Eimer,
+   Werkzeug-Shop und Hotbar-Code entfernen.
 
-## Später (betrifft fast alles – nur nach Absprache, wenn sonst nichts in Arbeit ist)
+## Später (Schritte 3–5 aus dem Konzept)
 
-- `CowManager.server.lua` in Module aufteilen (Melken, Zucht, Kisten, Plots, Inventar).
-- Anfrage-Limit pro Spieler für alle Remotes (neues Modul `RateLimit.lua`).
-- **Blender-Deko einbauen:** in `FarmBuilder`/`MapBuilder` `DecoModelBuilder` statt `FarmProps` für Bäume, Tannen,
-  Laternen, Bänke, Heu, Trog, Zaun nehmen (`local Props = DecoModelBuilder.HasModels() and DecoModelBuilder or FarmProps`).
-  Absprechen, wer es macht (Maxis Dateien).
-- Balancing: Preis und Tempo vom Auto-Melker-Bauern (`CowData.Farmer`) nach dem Testen abstimmen.
+- **Schritt 3 Stall:** Boxen statt 36-Felder-Raster, Warteliste, Kühe verkaufen (Archie: Stall-Modell,
+  Fenster MEINE KÜHE; Maxi: `CowManager`/`FarmBuilder`, alte Spielstände umrechnen).
+- **Schritt 4 Maschinen + offline:** Mist-Roboter, Melkmaschine (= Bauer Sepp), Gastank, Fenster
+  „Während du weg warst“.
+- **Schritt 5 Ziele:** Tagesaufgaben, Hof-Level, Kuh-Album.
+- `CowManager.server.lua` in Module aufteilen, Anfrage-Limit für Remotes (`RateLimit.lua`).
+- **Blender-Deko einbauen:** in `FarmBuilder`/`MapBuilder` `DecoModelBuilder` statt `FarmProps`
+  (`local Props = DecoModelBuilder.HasModels() and DecoModelBuilder or FarmProps`).
 
 ## Erledigt
 
