@@ -1,0 +1,321 @@
+-- ManureManager.server.lua
+-- Cow Farm 2.0, Schritt 1: Mist + Biogas auf jeder Farm (Regeln: ManureService, Werte: CowData.Manure).
+-- Schnittstelle zum Client (ManureClient, HUD): ARBEIT.md "Schritt 1: Mist + Biogas".
+--   * Fladen fallen: jede ausgewachsene Kuh alle DropInterval Sekunden einen, höchstens MaxPerCow
+--     neben ihr; 1 % golden. Sie liegen im Ordner "Manure" im Plot (Tag "Manure",
+--     Attribute Amount, Golden, OwnerUserId, CowId).
+--   * Kuh dreckig: Attribut "Dirty" am Kuh-Modell = Fladen neben ihr (CowManager zieht beim Melken ab)
+--   * Einsammeln: alle 0,2 s Abstand Figur <-> Fladen (MagnetRadius), Mist in die Schubkarre,
+--     Remotes.ManureCollected(amount, golden, position) für den Effekt
+--   * Abladen: ProximityPrompt an "DepositPoint" der Biogasanlage (baut FarmBuilder), Schubkarre -> Tank
+--   * Anlage: jede Sekunde ProcessRate Mist aus dem Tank -> Strom (Attribut Power am Spieler)
+-- Die Fladen werden nicht gespeichert (nach dem Beitreten fallen neue); Strom, Schubkarre und Tank schon.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CowData = require(Shared:WaitForChild("CowData"))
+local BiogasModelBuilder = require(Shared:WaitForChild("BiogasModelBuilder"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local ManureService = require(script.Parent:WaitForChild("ManureService"))
+
+local Settings = CowData.Manure
+local ManureCollected = DataService.GetRemote("ManureCollected", "RemoteEvent")
+
+local rng = Random.new()
+local states = {} -- [Player] = { Plot, Folder, Plant, NextDrop = { [CowId] = Zeit }, LastFullNote, LastPrompt }
+
+------------------------------------------------------------------------
+-- Hilfen
+------------------------------------------------------------------------
+-- Plot des Spielers (baut CowManager beim Beitreten), wartet höchstens "timeout" Sekunden
+local function findPlot(player, timeout)
+	local plots = workspace:WaitForChild("CowFarmLayout"):WaitForChild("Plots")
+	local deadline = os.clock() + (timeout or 30)
+	while player.Parent and os.clock() < deadline do
+		for _, plot in ipairs(plots:GetChildren()) do
+			if plot:GetAttribute("OwnerUserId") == player.UserId then
+				return plot
+			end
+		end
+		task.wait(0.25)
+	end
+	return nil
+end
+
+-- Attribute für Client und HUD (setzt nur der Server)
+local function syncPlayer(player, data)
+	player:SetAttribute("Power", data.Power)
+	player:SetAttribute("CartManure", data.CartManure)
+	player:SetAttribute("CartCapacity", ManureService.GetCartCapacity(data))
+	player:SetAttribute("MagnetRadius", ManureService.GetMagnetRadius(data))
+end
+
+local function syncPlant(state, data)
+	local plant = state.Plant
+	if plant and plant.Parent then
+		plant:SetAttribute("Tank", data.BiogasTank)
+		plant:SetAttribute("TankMax", ManureService.GetTankMax(data))
+	end
+end
+
+-- Alle Kuh-Modelle (Tag "Cow") im Plot: [CowId] = Modell
+local function getCowModels(plot)
+	local result = {}
+	local cows = plot:FindFirstChild("Cows")
+	if cows then
+		for _, item in ipairs(cows:GetDescendants()) do
+			local cowId = item:GetAttribute("CowId")
+			if cowId and CollectionService:HasTag(item, "Cow") then
+				result[cowId] = item
+			end
+		end
+	end
+	return result
+end
+
+-- Wie viele Fladen liegen neben jeder Kuh? [CowId] = Anzahl
+local function countPiles(folder)
+	local counts = {}
+	for _, pile in ipairs(folder:GetChildren()) do
+		local cowId = pile:GetAttribute("CowId")
+		if cowId then
+			counts[cowId] = (counts[cowId] or 0) + 1
+		end
+	end
+	return counts
+end
+
+-- "Dirty" an jeder Kuh = Fladen neben ihr (nur setzen, wenn es sich ändert)
+local function updateDirt(state)
+	local counts = countPiles(state.Folder)
+	for cowId, model in pairs(getCowModels(state.Plot)) do
+		local dirty = math.min(counts[cowId] or 0, Settings.MaxPerCow)
+		if model:GetAttribute("Dirty") ~= dirty then
+			model:SetAttribute("Dirty", dirty)
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Fladen fallen lassen
+------------------------------------------------------------------------
+local function dropPile(player, state, cowModel, cow)
+	local home = cowModel:GetAttribute("HomeCFrame")
+	if typeof(home) ~= "CFrame" then
+		return
+	end
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local distance = rng:NextNumber(1.5, Settings.DropDistance)
+	local position = home.Position + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+	local golden = ManureService.RollGolden(rng)
+
+	local pile = BiogasModelBuilder.BuildManure(CFrame.new(position), golden)
+	pile:SetAttribute("Amount", ManureService.GetPileAmount(cow.Rarity, golden))
+	pile:SetAttribute("Golden", golden)
+	pile:SetAttribute("OwnerUserId", player.UserId)
+	pile:SetAttribute("CowId", cow.Id)
+	CollectionService:AddTag(pile, "Manure")
+	pile.Parent = state.Folder
+	if golden then
+		DataService.Notify(player, ("✨ %s hat einen goldenen Fladen gemacht!"):format(cow.Name), "rare")
+	end
+end
+
+local function dropTick(player, state, now)
+	local data = DataService.Get(player)
+	if not data then
+		return
+	end
+	local counts = countPiles(state.Folder)
+	local models = getCowModels(state.Plot)
+	for cowId, model in pairs(models) do
+		local cow = data.Cows[cowId]
+		if ManureService.CanDrop(cow, counts[cowId] or 0, now) then
+			local nextDrop = state.NextDrop[cowId]
+			if not nextDrop then
+				-- neue Kuh (oder frisch beigetreten): nicht alle Kühe gleichzeitig
+				state.NextDrop[cowId] = now + Settings.DropInterval * rng:NextNumber(0.3, 1)
+			elseif now >= nextDrop then
+				state.NextDrop[cowId] = now + Settings.DropInterval
+				dropPile(player, state, model, cow)
+			end
+		else
+			-- volle Kuh / Kalb: Uhr startet neu, sobald wieder Platz ist
+			state.NextDrop[cowId] = nil
+		end
+	end
+	-- Fladen von Kühen, die es nicht mehr gibt (verkauft, aufgehoben), bleiben liegen und zählen
+	-- für niemanden; vergessene Uhren aufräumen
+	for cowId in pairs(state.NextDrop) do
+		if not models[cowId] then
+			state.NextDrop[cowId] = nil
+		end
+	end
+	updateDirt(state)
+end
+
+------------------------------------------------------------------------
+-- Einsammeln (Abstand Figur <-> Fladen)
+------------------------------------------------------------------------
+local function collectTick(player, state)
+	local data = DataService.Get(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not data or not root then
+		return
+	end
+	local radius = ManureService.GetMagnetRadius(data)
+	local here = root.Position * Vector3.new(1, 0, 1)
+	local changed = false
+	for _, pile in ipairs(state.Folder:GetChildren()) do
+		local part = pile.PrimaryPart
+		if part and (part.Position * Vector3.new(1, 0, 1) - here).Magnitude <= radius then
+			if ManureService.IsCartFull(data) then
+				if os.clock() - (state.LastFullNote or 0) > 6 then
+					state.LastFullNote = os.clock()
+					DataService.Notify(player, "🛒 Schubkarre voll! Bring den Mist zur Biogasanlage.", "error")
+				end
+				break
+			end
+			local amount = pile:GetAttribute("Amount") or 0
+			local golden = pile:GetAttribute("Golden") == true
+			local taken = ManureService.AddToCart(data, amount)
+			if taken > 0 then
+				changed = true
+				ManureCollected:FireClient(player, taken, golden, part.Position)
+				if taken >= amount then
+					pile:Destroy()
+				else
+					-- passte nicht ganz hinein: der Rest bleibt liegen
+					pile:SetAttribute("Amount", amount - taken)
+				end
+			end
+		end
+	end
+	if changed then
+		syncPlayer(player, data)
+		updateDirt(state)
+	end
+end
+
+------------------------------------------------------------------------
+-- Biogasanlage: Abladen + Strom
+------------------------------------------------------------------------
+local function onDeposit(player, state)
+	if os.clock() - (state.LastPrompt or 0) < 0.3 then
+		return
+	end
+	state.LastPrompt = os.clock()
+	local data = DataService.Get(player)
+	if not data then
+		return
+	end
+	local moved, reason = ManureService.Deposit(data)
+	if moved > 0 then
+		syncPlayer(player, data)
+		syncPlant(state, data)
+		DataService.Notify(player, ("⚡ %s Mist in die Biogasanlage gekippt!"):format(moved), "success")
+	elseif reason == "empty" then
+		DataService.Notify(player, "Deine Schubkarre ist leer – sammle zuerst Kuhfladen auf der Weide.", "info")
+	elseif reason == "full" then
+		DataService.Notify(player, "Die Biogasanlage ist voll – warte, bis sie Mist zu Strom gemacht hat.", "info")
+	end
+end
+
+local function setupPlant(player, state)
+	local plant = state.Plot:FindFirstChild("BiogasPlant", true)
+	if not plant then
+		warn("[ManureManager] Keine Biogasanlage auf der Farm von", player.Name)
+		return
+	end
+	state.Plant = plant
+	local deposit = plant:FindFirstChild("DepositPoint")
+	if deposit then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "DepositPrompt"
+		prompt.ActionText = "Abladen"
+		prompt.ObjectText = "Biogasanlage"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = deposit
+		prompt.Triggered:Connect(function(who)
+			if who == player then
+				onDeposit(player, state)
+			else
+				DataService.Notify(who, "Das ist nicht deine Biogasanlage!", "error")
+			end
+		end)
+	end
+end
+
+------------------------------------------------------------------------
+-- Spieler
+------------------------------------------------------------------------
+local function onPlayerAdded(player)
+	local data = DataService.WaitForData(player)
+	if not data then
+		return
+	end
+	ManureService.Ensure(data)
+	syncPlayer(player, data)
+
+	local plot = findPlot(player)
+	if not plot or not player.Parent then
+		return
+	end
+	local folder = plot:FindFirstChild("Manure") or Instance.new("Folder")
+	folder.Name = "Manure"
+	folder.Parent = plot
+
+	local state = { Plot = plot, Folder = folder, NextDrop = {} }
+	states[player] = state
+	setupPlant(player, state)
+	syncPlant(state, data)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	states[player] = nil -- den Plot samt Fladen räumt CowManager weg
+end)
+
+-- Plot weg (Spieler raus) oder neu gebaut? Dann diesen Zustand vergessen
+local function isAlive(player, state)
+	return state.Plot.Parent ~= nil and state.Folder.Parent ~= nil and player.Parent ~= nil
+end
+
+-- Einsammeln: schnell (alle 0,2 s)
+task.spawn(function()
+	while true do
+		task.wait(Settings.CollectInterval)
+		for player, state in pairs(states) do
+			if isAlive(player, state) then
+				collectTick(player, state)
+			end
+		end
+	end
+end)
+
+-- Fladen fallen lassen + Anlage: jede Sekunde
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local now = os.time()
+		for player, state in pairs(states) do
+			if isAlive(player, state) then
+				dropTick(player, state, now)
+				local data = DataService.Get(player)
+				if data and ManureService.Process(data) > 0 then
+					player:SetAttribute("Power", data.Power)
+					syncPlant(state, data)
+				end
+			end
+		end
+	end
+end)

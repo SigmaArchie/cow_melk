@@ -75,6 +75,34 @@ CowData.Farmer = {
 }
 
 ------------------------------------------------------------------------
+-- Cow Farm 2.0, Schritt 1: Mist + Biogas (Regeln: ManureService, Server: ManureManager,
+-- Effekte: ManureClient, Modelle: BiogasModelBuilder). Schnittstelle: ARBEIT.md "Schritt 1".
+-- Ausgewachsene Kühe lassen Fladen fallen, der Spieler sammelt sie im Vorbeigehen in die Schubkarre,
+-- lädt sie an der Biogasanlage ab, und die macht daraus Strom ⚡. Liegender Mist macht Kühe dreckig.
+------------------------------------------------------------------------
+CowData.Manure = {
+	DropInterval = 30, -- Sekunden: so oft lässt jede ausgewachsene Kuh einen Fladen fallen
+	MaxPerCow = 5, -- höchstens so viele Fladen liegen neben einer Kuh (dann kommt keiner mehr)
+	AmountByTier = { 3, 4, 6, 8, 11, 15, 20, 26 }, -- Mist pro Fladen nach Stufe der Art (Holstein = 3)
+	GoldenChance = 0.01, -- 1 % der Fladen sind golden ...
+	GoldenMultiplier = 25, -- ... und geben 25-mal so viel Mist
+	DropDistance = 6.5, -- Fladen landen höchstens so weit von der Kuh-Mitte weg (bleibt im eigenen Feld)
+	DirtPerPile = 0.1, -- jeder Fladen neben einer Kuh: 10 % weniger Milch ...
+	MaxDirt = 0.5, -- ... aber höchstens 50 %
+	CollectInterval = 0.2, -- Sekunden: so oft prüft der Server, ob der Spieler nah genug an einem Fladen ist
+	StartCartCapacity = 25, -- so viel Mist passt am Anfang in die Schubkarre
+	StartMagnetRadius = 4, -- Studs: so nah muss man am Anfang an einen Fladen heran
+	TankMax = 100, -- so viel Mist passt in die Biogasanlage
+	ProcessRate = 1, -- Mist pro Sekunde, den die Anlage verarbeitet
+	PowerPerManure = 1, -- Strom ⚡ pro verarbeitetem Mist
+	-- Lage der Biogasanlage auf dem Hof (lokale Plot-Koordinaten, siehe FarmBuilder): links vom Hofplatz,
+	-- Trichter (Vorderseite) zeigt zur Hof-Mitte (+X)
+	PlantX = -17,
+	PlantZ = 45,
+	PlantYaw = -90,
+}
+
+------------------------------------------------------------------------
 -- Karte (wird von MapBuilder, CowManager, OverviewClient und WorldAnimator benutzt)
 --
 --                 Farm 1 (Norden, +Z)
