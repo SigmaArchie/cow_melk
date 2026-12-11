@@ -9,7 +9,7 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | fertig, gepusht, PR muss noch angelegt werden |
-| Archie | Schritt 1: 3D-Modelle Biogasanlage, Kuhfladen, Schubkarre + BiogasModelBuilder | `feature/biogas-modelle` | neue Dateien: `tools/make_biogas.py`, `assets_src/biogas/`, `assets/BiogasParts.rbxmx`, `src/shared/BiogasMeshData.lua`, `src/shared/BiogasModelBuilder.lua` | in Arbeit |
+| Archie | Schritt 1: 3D-Modelle Biogasanlage, Kuhfladen, Schubkarre + BiogasModelBuilder; Client: Mist-Effekte, Fliegen, HUD ⚡ + Schubkarre | `feature/biogas-modelle` | neue Dateien: `tools/make_biogas.py`, `assets_src/biogas/`, `assets/BiogasParts.rbxmx`, `src/shared/BiogasMeshData.lua`, `src/shared/BiogasModelBuilder.lua`, `src/client/ManureClient.client.lua`; geändert: `src/client/CoinDisplay.client.lua` | in Arbeit (Modelle fertig, gepusht) |
 
 ## Cow Farm 2.0 – der Plan
 
