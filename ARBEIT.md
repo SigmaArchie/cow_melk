@@ -8,8 +8,7 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| Maxi | Archies Werkzeug-Modelle einbauen (Futtereimer → Futtertrog, Kuhglocke, Buerste → Striegel, Schuppen → Werkzeug-Shop) | `feature/werkzeug-meshes` | `src/shared/GearModels.lua`, `src/server/MapBuilder.server.lua` | fertig, PR offen |
-| Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | in Arbeit |
+| Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | fertig, gepusht, PR muss noch angelegt werden |
 | Archie | Schritt 1: 3D-Modelle Biogasanlage, Kuhfladen, Schubkarre + BiogasModelBuilder | `feature/biogas-modelle` | neue Dateien: `tools/make_biogas.py`, `assets_src/biogas/`, `assets/BiogasParts.rbxmx`, `src/shared/BiogasMeshData.lua`, `src/shared/BiogasModelBuilder.lua` | in Arbeit |
 
 ## Cow Farm 2.0 – der Plan
@@ -56,8 +55,8 @@ So reden Server (Maxi) und Client (Archie) miteinander. Ändert einer etwas dara
 
 ## Als Nächstes – Maxi
 
-0. **Alte Branches abschließen:** `feature/sounds` fertig machen und als PR mergen (die Sounds bleiben).
-   `feature/werkzeug-meshes` **nicht mehr mergen**, weil der Werkzeug-Shop wegfällt – Branch löschen.
+0. **Alte Branches abschließen:** `feature/sounds` als PR mergen (gepusht, die Sounds bleiben).
+   `feature/werkzeug-meshes` ist gelöscht (Werkzeug-Shop fällt weg).
 1. **Schritt 1 Server** (Schnittstelle oben): neue Module `src/server/ManureService.lua` (Regeln, nur Daten)
    und `src/server/ManureManager.server.lua` (Fladen fallen lassen alle 30 s pro ausgewachsener Kuh,
    3 Mist bei Holstein, mehr bei seltenen; höchstens 5 pro Kuh; 1 % golden = 25-fach; Einsammeln per Abstand;
