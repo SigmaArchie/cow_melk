@@ -1,6 +1,6 @@
 -- CoinDisplay.client.lua  (das HUD)
 -- Feste Bildschirm-Zonen, nichts überlappt:
---   oben links    Coins + Milch (Zahlen zählen hoch, Münz-Sound), Nächstes Ziel, Wetter (nur bei Events)
+--   oben links    Coins + Milch + Strom ⚡ + Schubkarre (Zahlen zählen hoch), Nächstes Ziel, Wetter (nur bei Events)
 --   links Mitte   4 Knöpfe: KARTE (M), KÜHE (I), WERKZEUG (G), BONUS (mit Streak-Zahl)
 --   oben Mitte    Meldungen (max. 3, verschwinden nach 2,5 s)
 --   unten rechts  VERKAUFEN (pulsiert, sobald Milch da ist), darüber der Wert der Milch
@@ -52,7 +52,7 @@ currency.AutomaticSize = Enum.AutomaticSize.Y
 currency.BackgroundTransparency = 1
 currency.Parent = gui
 local currencyLayout = Instance.new("UIListLayout")
-currencyLayout.Padding = UDim.new(0, Theme.Spacing.S + 2)
+currencyLayout.Padding = UDim.new(0, Theme.Spacing.S)
 currencyLayout.SortOrder = Enum.SortOrder.LayoutOrder
 currencyLayout.Parent = currency
 Theme.autoScale(currency)
@@ -62,32 +62,32 @@ local function makeCounter(order, iconBuilder, accent)
 	local holder = Instance.new("Frame")
 	holder.Name = "Counter" .. order
 	holder.LayoutOrder = order
-	holder.Size = UDim2.fromOffset(200, 46)
+	holder.Size = UDim2.fromOffset(200, 40) -- 4 Zeilen (Coins, Milch, Strom, Schubkarre): schlank halten
 	holder.BackgroundTransparency = 1
 	holder.Parent = currency
-	Theme.softShadow(holder, 23, 4)
+	Theme.softShadow(holder, 20, 4)
 
 	local bar = Theme.panel(holder, {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Colors.Panel,
 		BackgroundTransparency = 0.05,
-		Radius = 23,
+		Radius = 20,
 	})
 	local badge = Theme.panel(bar, {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 5, 0.5, 0),
-		Size = UDim2.fromOffset(36, 36),
+		Size = UDim2.fromOffset(32, 32),
 		BackgroundColor3 = Theme.darken(accent, 0.6),
-		Radius = 18,
+		Radius = 16,
 		Outline = 0,
 	})
-	iconBuilder(badge, 28, UDim2.fromScale(0.5, 0.5))
+	iconBuilder(badge, 25, UDim2.fromScale(0.5, 0.5))
 
 	local value = Theme.label(bar, {
 		Name = "Value",
-		Position = UDim2.fromOffset(50, 0),
-		Size = UDim2.new(1, -60, 1, 0),
-		TextSize = 25,
+		Position = UDim2.fromOffset(46, 0),
+		Size = UDim2.new(1, -56, 1, 0),
+		TextSize = 23,
 		Text = "0",
 	})
 
@@ -140,11 +140,95 @@ end)
 bindCounter("Milk", milkValue, milkScale)
 
 ------------------------------------------------------------------------
+-- Cow Farm 2.0: Strom ⚡ (aus der Biogasanlage) und Schubkarre (Mist)
+-- Attribute setzt der Server, siehe ARBEIT.md "Schritt 1": Power, CartManure, CartCapacity
+------------------------------------------------------------------------
+local function boltIcon(parent, size, position)
+	-- gezeichneter Blitz: zwei schräge Balken
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = position
+	holder.Size = UDim2.fromOffset(size, size)
+	holder.BackgroundTransparency = 1
+	holder.ZIndex = Theme.zOf(parent) + 1
+	holder.Parent = parent
+	for i, spec in ipairs({ { 0.56, 0.3, -24 }, { 0.44, 0.7, -24 } }) do
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(spec[1], spec[2])
+		bar.Size = UDim2.fromScale(0.3, 0.55)
+		bar.Rotation = spec[3]
+		bar.BackgroundColor3 = Colors.Gold
+		bar.BorderSizePixel = 0
+		bar.ZIndex = holder.ZIndex + i
+		bar.Parent = holder
+		Theme.border(bar, 2, Colors.Outline)
+	end
+	return holder
+end
+
+local function manureIcon(parent, size, position)
+	-- kleiner Kuhfladen: drei braune Ringe übereinander
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = position
+	holder.Size = UDim2.fromOffset(size, size)
+	holder.BackgroundTransparency = 1
+	holder.ZIndex = Theme.zOf(parent) + 1
+	holder.Parent = parent
+	for i, spec in ipairs({ { 0.9, 0.72 }, { 0.66, 0.52 }, { 0.4, 0.34 } }) do
+		local ring = Instance.new("Frame")
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, spec[2])
+		ring.Size = UDim2.fromScale(spec[1], 0.3)
+		ring.BackgroundColor3 = Color3.fromRGB(120, 84, 52):Lerp(Color3.fromRGB(150, 108, 70), (i - 1) / 2)
+		ring.BorderSizePixel = 0
+		ring.ZIndex = holder.ZIndex + i
+		ring.Parent = holder
+		Theme.corner(ring, UDim.new(1, 0))
+		Theme.border(ring, 1.5, Colors.Outline)
+	end
+	return holder
+end
+
+local powerValue, powerScale = makeCounter(3, boltIcon, Colors.Gold)
+bindCounter("Power", powerValue, powerScale)
+
+-- Schubkarre zeigt "voll / passt rein"; wird rot und pulsiert, wenn sie voll ist
+local cartValue, cartScale = makeCounter(4, manureIcon, Colors.Orange)
+local cartFullTween = nil
+local function updateCart()
+	local amount = player:GetAttribute("CartManure") or 0
+	local capacity = player:GetAttribute("CartCapacity") or 25
+	cartValue.Text = ("%s/%s"):format(CowData.FormatNumber(amount), CowData.FormatNumber(capacity))
+	local full = amount >= capacity
+	cartValue.TextColor3 = full and Color3.fromRGB(255, 120, 100) or Colors.Text
+	if full and not cartFullTween then
+		cartFullTween = TweenService:Create(
+			cartScale,
+			TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Scale = 1.06 }
+		)
+		cartFullTween:Play()
+	elseif not full and cartFullTween then
+		cartFullTween:Cancel()
+		cartFullTween = nil
+		cartScale.Scale = 1
+	end
+end
+player:GetAttributeChangedSignal("CartManure"):Connect(function()
+	pop(cartScale)
+	updateCart()
+end)
+player:GetAttributeChangedSignal("CartCapacity"):Connect(updateCart)
+updateCart()
+
+------------------------------------------------------------------------
 -- Nächstes Ziel: kleiner Hinweis unter Coins/Milch (nur aus vorhandenen Werten berechnet)
 ------------------------------------------------------------------------
 local goalHolder = Instance.new("Frame")
 goalHolder.Name = "NextGoal"
-goalHolder.LayoutOrder = 3
+goalHolder.LayoutOrder = 5
 goalHolder.Size = UDim2.fromOffset(200, 0)
 goalHolder.AutomaticSize = Enum.AutomaticSize.Y
 goalHolder.BackgroundTransparency = 1
@@ -222,7 +306,7 @@ updateGoal()
 ------------------------------------------------------------------------
 local weatherHolder = Instance.new("Frame")
 weatherHolder.Name = "Weather"
-weatherHolder.LayoutOrder = 4
+weatherHolder.LayoutOrder = 6
 weatherHolder.Size = UDim2.fromOffset(200, 0)
 weatherHolder.AutomaticSize = Enum.AutomaticSize.Y
 weatherHolder.BackgroundTransparency = 1
@@ -304,7 +388,7 @@ side.AutomaticSize = Enum.AutomaticSize.Y
 side.BackgroundTransparency = 1
 side.Parent = gui
 local sideLayout = Instance.new("UIListLayout")
-sideLayout.Padding = UDim.new(0, Theme.Spacing.M)
+sideLayout.Padding = UDim.new(0, Theme.Spacing.S)
 sideLayout.SortOrder = Enum.SortOrder.LayoutOrder
 sideLayout.Parent = side
 Theme.autoScale(side)
