@@ -9,7 +9,6 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Schritt 1 Server: Mist + Biogas (Schnittstelle unten) | `feature/mist-biogas` | neu: `src/server/ManureService.lua`, `src/server/ManureManager.server.lua`; kleine Ergänzungen: `src/server/DataService.lua`, `src/server/FarmBuilder.lua`, `src/server/CowManager.server.lua`, `src/shared/CowData.lua`, `default.project.json` | fertig, PR #13 offen (in Studio noch nicht getestet) |
-| Archie | Modell Mutations-Maschine + `MutationMachineBuilder`, Maschine leuchtet beim Drehen | `feature/mutations-maschine` | neu: `tools/make_machine.py`, `assets_src/machine/`, `assets/MachineParts.rbxmx`, `src/shared/MachineMeshData.lua`, `src/shared/MutationMachineBuilder.lua`; geändert: `src/client/UpgradeClient.client.lua` | in Arbeit |
 | Archie | UI-Redesign: HUD und Fenster neu gestalten (Stil zentral in Theme/Palette) | `feature/ui-redesign` | `src/client/Theme.lua`, `src/shared/Palette.lua`, `src/client/CoinDisplay.client.lua`, `src/client/MenuUI.client.lua`, `src/client/InventoryClient.client.lua`; `src/client/UpgradeClient.client.lua` erst nach PR #12 | in Arbeit (Stil wird ausgewählt) |
 
 ## Cow Farm 2.0 – der Plan
@@ -69,9 +68,8 @@ Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster ruf
 
 ## Als Nächstes – Archie
 
-1. **Modell der Mutations-Maschine** in Blender (steht später neben der Biogasanlage; Server öffnet dort das Fenster).
-2. Doku in `PROJECT_OVERVIEW.md` (Deko, Biogas, Upgrade-Fenster), sobald niemand sonst die Datei offen hat.
-3. **Schritt 3 Modelle:** Stall mit Boxen und Ausbau-Stufen, sobald Schritt 1+2 auf dem Server laufen.
+1. Doku in `PROJECT_OVERVIEW.md` (Deko, Biogas, Upgrade-Fenster), sobald niemand sonst die Datei offen hat.
+2. **Schritt 3 Modelle:** Stall mit Boxen und Ausbau-Stufen, sobald Schritt 1+2 auf dem Server laufen.
 
 ## Als Nächstes – Maxi
 
@@ -98,6 +96,7 @@ Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster ruf
 
 ## Erledigt
 
+- Mutations-Maschine: Modell `MachineParts`, `MutationMachineBuilder.Build/Flash`, Effekt beim Drehen (Archie, PR #12). Maxi stellt sie in Schritt 2 auf.
 - Sounds aus den Notizen in `CowData.Config` (Spritzer, Eimer voll, Musik, Shop-Glocke, Fanfare) (Maxi, PR #11).
   `feature/werkzeug-meshes` verworfen und gelöscht (Werkzeug-Shop fällt weg).
 - Schritt 2 (Archie): `UpgradeClient` mit Fenstern HOF-UPGRADES und MUTATIONS-MASCHINE (Vorschau-Daten, bis die Remotes da sind), Milchkanne „120/200“ und Knopf HOF (U) im HUD (PR #10). **Wartet auf Maxis Server-Teil.**
