@@ -9,7 +9,6 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | fertig, gepusht, PR muss noch angelegt werden |
-| Archie | Schritt 2 Oberfläche: Fenster HOF-UPGRADES + MUTATIONS-MASCHINE, Milchkanne + Knopf HOF im HUD | `feature/upgrade-fenster` | neu: `src/client/UpgradeClient.client.lua`; geändert: `src/client/CoinDisplay.client.lua` | in Arbeit |
 
 ## Cow Farm 2.0 – der Plan
 
@@ -65,9 +64,9 @@ Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster ruf
 
 ## Als Nächstes – Archie
 
-1. **Schritt 2 Oberfläche:** Fenster HOF-UPGRADES und MUTATIONS-MASCHINE, Milchkanne im HUD,
-   Modell der Mutations-Maschine.
-2. Doku in `PROJECT_OVERVIEW.md` (Deko, Biogas), sobald niemand sonst die Datei offen hat.
+1. **Modell der Mutations-Maschine** in Blender (steht später neben der Biogasanlage; Server öffnet dort das Fenster).
+2. Doku in `PROJECT_OVERVIEW.md` (Deko, Biogas, Upgrade-Fenster), sobald niemand sonst die Datei offen hat.
+3. **Schritt 3 Modelle:** Stall mit Boxen und Ausbau-Stufen, sobald Schritt 1+2 auf dem Server laufen.
 
 ## Als Nächstes – Maxi
 
@@ -96,6 +95,7 @@ Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster ruf
 
 ## Erledigt
 
+- Schritt 2 (Archie): `UpgradeClient` mit Fenstern HOF-UPGRADES und MUTATIONS-MASCHINE (Vorschau-Daten, bis die Remotes da sind), Milchkanne „120/200“ und Knopf HOF (U) im HUD (PR #10). **Wartet auf Maxis Server-Teil.**
 - Schritt 1 (Archie): Biogasanlage, Kuhfladen, Schubkarre aus Blender (`BiogasParts.rbxmx`), `BiogasModelBuilder` (BuildPlant/BuildManure/BuildCart), `ManureClient` (Einsammel-Effekt, Fliegen + „Dreckig −30 %“, Kuppel), HUD Strom + Schubkarre (PR #9). **Wartet auf Maxis Server-Teil.**
 - 3D-Deko aus Blender (19 Teile), `DecoParts.rbxmx`, `DecoModelBuilder` wie FarmProps, `tools/extract_model.py` (Archie, PR #8)
 - Sound-IDs gesucht und in Studio geprüft, Liste unter "Notizen" (Archie)
