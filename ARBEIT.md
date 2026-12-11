@@ -8,7 +8,6 @@ geschrieben wird.
 
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
-| Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | fertig, PR #11 offen |
 
 ## Cow Farm 2.0 – der Plan
 
@@ -70,8 +69,6 @@ Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster ruf
 
 ## Als Nächstes – Maxi
 
-0. **Alte Branches abschließen:** `feature/sounds` als PR mergen (gepusht, die Sounds bleiben).
-   `feature/werkzeug-meshes` ist gelöscht (Werkzeug-Shop fällt weg).
 1. **Schritt 1 Server** (Schnittstelle oben): neue Module `src/server/ManureService.lua` (Regeln, nur Daten)
    und `src/server/ManureManager.server.lua` (Fladen fallen lassen alle 30 s pro ausgewachsener Kuh,
    3 Mist bei Holstein, mehr bei seltenen; höchstens 5 pro Kuh; 1 % golden = 25-fach; Einsammeln per Abstand;
@@ -95,6 +92,8 @@ Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster ruf
 
 ## Erledigt
 
+- Sounds aus den Notizen in `CowData.Config` (Spritzer, Eimer voll, Musik, Shop-Glocke, Fanfare) (Maxi, PR #11).
+  `feature/werkzeug-meshes` verworfen und gelöscht (Werkzeug-Shop fällt weg).
 - Schritt 2 (Archie): `UpgradeClient` mit Fenstern HOF-UPGRADES und MUTATIONS-MASCHINE (Vorschau-Daten, bis die Remotes da sind), Milchkanne „120/200“ und Knopf HOF (U) im HUD (PR #10). **Wartet auf Maxis Server-Teil.**
 - Schritt 1 (Archie): Biogasanlage, Kuhfladen, Schubkarre aus Blender (`BiogasParts.rbxmx`), `BiogasModelBuilder` (BuildPlant/BuildManure/BuildCart), `ManureClient` (Einsammel-Effekt, Fliegen + „Dreckig −30 %“, Kuppel), HUD Strom + Schubkarre (PR #9). **Wartet auf Maxis Server-Teil.**
 - 3D-Deko aus Blender (19 Teile), `DecoParts.rbxmx`, `DecoModelBuilder` wie FarmProps, `tools/extract_model.py` (Archie, PR #8)
