@@ -9,7 +9,6 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | fertig, gepusht, PR muss noch angelegt werden |
-| Archie | Schritt 1: 3D-Modelle Biogasanlage, Kuhfladen, Schubkarre + BiogasModelBuilder; Client: Mist-Effekte, Fliegen, HUD ⚡ + Schubkarre | `feature/biogas-modelle` | neue Dateien: `tools/make_biogas.py`, `assets_src/biogas/`, `assets/BiogasParts.rbxmx`, `src/shared/BiogasMeshData.lua`, `src/shared/BiogasModelBuilder.lua`, `src/client/ManureClient.client.lua`; geändert: `src/client/CoinDisplay.client.lua` | in Arbeit (Modelle fertig, gepusht) |
 
 ## Cow Farm 2.0 – der Plan
 
@@ -44,14 +43,9 @@ So reden Server (Maxi) und Client (Archie) miteinander. Ändert einer etwas dara
 
 ## Als Nächstes – Archie
 
-1. **Schritt 1 Modelle:** Biogasanlage, Kuhfladen (normal + golden), Schubkarre in Blender
-   (`tools/make_biogas.py`, `assets/BiogasParts.rbxmx`, `src/shared/BiogasMeshData.lua`,
-   `src/shared/BiogasModelBuilder.lua`). **in Arbeit**
-2. **Schritt 1 Client:** `src/client/ManureClient.client.lua` (neu: Fladen-Sog-Effekt, „plopp“, Fliegen an
-   dreckigen Kühen, Kuppel füllen), HUD in `CoinDisplay.client.lua`: Strom ⚡ und Schubkarre „12/25“.
-3. **Schritt 2 Oberfläche:** Fenster HOF-UPGRADES und MUTATIONS-MASCHINE, Milchkanne im HUD,
+1. **Schritt 2 Oberfläche:** Fenster HOF-UPGRADES und MUTATIONS-MASCHINE, Milchkanne im HUD,
    Modell der Mutations-Maschine.
-4. Doku in `PROJECT_OVERVIEW.md` (Deko, Biogas), sobald niemand sonst die Datei offen hat.
+2. Doku in `PROJECT_OVERVIEW.md` (Deko, Biogas), sobald niemand sonst die Datei offen hat.
 
 ## Als Nächstes – Maxi
 
@@ -80,6 +74,7 @@ So reden Server (Maxi) und Client (Archie) miteinander. Ändert einer etwas dara
 
 ## Erledigt
 
+- Schritt 1 (Archie): Biogasanlage, Kuhfladen, Schubkarre aus Blender (`BiogasParts.rbxmx`), `BiogasModelBuilder` (BuildPlant/BuildManure/BuildCart), `ManureClient` (Einsammel-Effekt, Fliegen + „Dreckig −30 %“, Kuppel), HUD Strom + Schubkarre (PR #9). **Wartet auf Maxis Server-Teil.**
 - 3D-Deko aus Blender (19 Teile), `DecoParts.rbxmx`, `DecoModelBuilder` wie FarmProps, `tools/extract_model.py` (Archie, PR #8)
 - Sound-IDs gesucht und in Studio geprüft, Liste unter "Notizen" (Archie)
 - Holz-Stil fürs Tutorial: Willkommensfenster, Banner, goldener Pfeil (Archie, PR #7)
