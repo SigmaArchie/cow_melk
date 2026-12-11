@@ -9,7 +9,7 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Schritt 1 Server: Mist + Biogas (Schnittstelle unten) | `feature/mist-biogas` | neu: `src/server/ManureService.lua`, `src/server/ManureManager.server.lua`; kleine Ergänzungen: `src/server/DataService.lua`, `src/server/FarmBuilder.lua`, `src/server/CowManager.server.lua`, `src/shared/CowData.lua`, `default.project.json` | fertig, PR #13 offen (in Studio noch nicht getestet) |
-| Archie | UI-Redesign: HUD und Fenster neu gestalten (Stil zentral in Theme/Palette) | `feature/ui-redesign` | `src/client/Theme.lua`, `src/shared/Palette.lua`, `src/client/CoinDisplay.client.lua`, `src/client/MenuUI.client.lua`, `src/client/InventoryClient.client.lua`; `src/client/UpgradeClient.client.lua` erst nach PR #12 | in Arbeit (Stil wird ausgewählt) |
+| Archie | UI-Redesign: HUD und Fenster neu gestalten (Stil zentral in Theme/Palette) | `feature/ui-redesign` | `src/client/Theme.lua`, `src/shared/Palette.lua`, `src/client/CoinDisplay.client.lua`, `src/client/MenuUI.client.lua`, `src/client/InventoryClient.client.lua`; `src/client/UpgradeClient.client.lua` erst nach PR #12 | pausiert bis Fr 18.12. (Entwürfe wirkten zu sehr nach KI, neuer Anlauf) |
 
 ## Cow Farm 2.0 – der Plan
 
