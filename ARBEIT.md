@@ -13,8 +13,8 @@ geschrieben wird.
 
 ## Als Nächstes – Archie
 
-1. **3D-Deko in Blender** (Bäume, Laternen, Bänke, Heuballen, Fässer, Trog, Zaunstück): erst nur
-   die Modelle (`tools/`, `assets/`). Einbau in `MapBuilder` erst nach Absprache.
+1. **Doku nachtragen:** `PROJECT_OVERVIEW.md` um `make_deco.py`, `extract_model.py`, `DecoParts`,
+   `DecoModelBuilder` ergänzen, sobald Maxis Werkzeug-Meshes-PR gemergt ist (der ändert die Datei).
 
 ## Als Nächstes – Maxi
 
@@ -28,11 +28,14 @@ geschrieben wird.
 
 - `CowManager.server.lua` in Module aufteilen (Melken, Zucht, Kisten, Plots, Inventar).
 - Anfrage-Limit pro Spieler für alle Remotes (neues Modul `RateLimit.lua`).
-- Deko-Modelle und Shop-Gebäude als Meshes in `MapBuilder` einbauen.
+- **Blender-Deko einbauen:** in `FarmBuilder`/`MapBuilder` `DecoModelBuilder` statt `FarmProps` für Bäume, Tannen,
+  Laternen, Bänke, Heu, Trog, Zaun nehmen (`local Props = DecoModelBuilder.HasModels() and DecoModelBuilder or FarmProps`).
+  Absprechen, wer es macht (Maxis Dateien).
 - Balancing: Preis und Tempo vom Auto-Melker-Bauern (`CowData.Farmer`) nach dem Testen abstimmen.
 
 ## Erledigt
 
+- 3D-Deko aus Blender (19 Teile), `DecoParts.rbxmx`, `DecoModelBuilder` wie FarmProps, `tools/extract_model.py` (Archie, PR #8)
 - Sound-IDs gesucht und in Studio geprüft, Liste unter "Notizen" (Archie)
 - Holz-Stil fürs Tutorial: Willkommensfenster, Banner, goldener Pfeil (Archie, PR #7)
 - Auto-Melker als Bauer: Bauer Sepp (NPC) geht auf der eigenen Weide über die Gassen von Kuh zu Kuh,
