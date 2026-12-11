@@ -9,6 +9,7 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Sounds aus den Notizen in `CowData.Config` eintragen | `feature/sounds` | `src/shared/CowData.lua` (nur die 5 Sound-Felder) | fertig, gepusht, PR muss noch angelegt werden |
+| Archie | Schritt 2 Oberfläche: Fenster HOF-UPGRADES + MUTATIONS-MASCHINE, Milchkanne + Knopf HOF im HUD | `feature/upgrade-fenster` | neu: `src/client/UpgradeClient.client.lua`; geändert: `src/client/CoinDisplay.client.lua` | in Arbeit |
 
 ## Cow Farm 2.0 – der Plan
 
@@ -40,6 +41,27 @@ So reden Server (Maxi) und Client (Archie) miteinander. Ändert einer etwas dara
   baut der Server) und `Kuppel`. Der Server setzt am Anlagen-Model die Attribute `Tank` (Mist, der noch
   verarbeitet wird) und `TankMax`; der Client lässt die Kuppel danach leuchten und füllen.
 - **Abladen:** ProximityPrompt (Server) → `CartManure` → `Tank`, die Anlage macht 1 Mist/s zu 1 ⚡ (`Power`).
+
+### Schritt 2: Hof-Upgrades + Mutations-Maschine – Schnittstelle
+
+Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster rufen sie auf):
+
+- `GetUpgrades` (RemoteFunction) → Liste, Reihenfolge = Anzeige:
+  `{ { Id = "Cart", Name = "Größere Schubkarre", Description = "Fasst mehr Mist", Level = 1, MaxLevel = 5,
+  Cost = 50 (nil wenn fertig), Now = "25 Mist", Next = "50 Mist" (nil wenn fertig) }, ... }`
+- `BuyUpgrade` (RemoteFunction, id) → `ok, message` (Server prüft Strom, zieht ab, setzt die Wirkung).
+- `GetMutationInfo` (RemoteFunction) → `{ Chances = { { Id = "Gross", Name = "Groß", Chance = 25,
+  Effect = "x1,5 Milch" }, ... } (ohne Niete, Niete = Rest), Pity = 2, PityMax = 5,
+  Cows = { { Id = "c1", Name = "Trudi", Rarity = "Common", Mutation = "Golden" oder nil, Cost = 500 }, ... } }`
+- `RollMutation` (RemoteFunction, cowId) → `ok, result` mit `result = { Mutation = "Golden" oder nil (Niete),
+  Previous = "Gross" oder nil, NeedsChoice = true/false }` oder `false, message`.
+  `NeedsChoice` = die Kuh hat schon eine Mutation und die neue ist nicht besser → Fenster fragt
+  „Behalten oder ersetzen?“ → `ConfirmMutation` (RemoteFunction, cowId, keepNew) → `ok`.
+- Mutations-Ids: `Gross`, `Golden`, `Duenger`, `Regenbogen`, `Blitz`. Der Server setzt am Kuh-Modell das
+  Attribut `Mutation` (Aussehen macht später Archie in `CowModelBuilder`).
+- Fenster öffnen: Server schickt `Remotes.OpenShop:FireClient(player, "Upgrades")` bzw. `"Mutation"`
+  (z. B. ProximityPrompt an Biogasanlage/Maschine); der HUD-Knopf HOF (Taste U) öffnet Upgrades.
+- **Milchkanne:** Spieler-Attribute `Milk` (gibt es) und `MilkCapacity` (neu, Start 200). HUD zeigt „120/200“.
 
 ## Als Nächstes – Archie
 
