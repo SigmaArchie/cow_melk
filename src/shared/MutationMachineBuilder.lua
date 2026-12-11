@@ -22,8 +22,8 @@ Builder.LiquidColor = Color3.fromRGB(130, 255, 120)
 
 local STYLE = {
 	Maschine_Gehaeuse = { Color = Color3.fromRGB(64, 150, 150), Material = M.Metal, Collide = true },
-	Maschine_Glas = { Color = Color3.fromRGB(200, 236, 255), Material = M.Glass, Transparency = 0.55, Collide = true },
-	Maschine_Fluessigkeit = { Color = Builder.LiquidColor, Material = M.Neon, Transparency = 0.15 },
+	Maschine_Glas = { Color = Color3.fromRGB(200, 236, 255), Material = M.Glass, Transparency = 0.75, Collide = true },
+	Maschine_Fluessigkeit = { Color = Builder.LiquidColor, Material = M.Neon },
 	Maschine_Spule = { Color = Color3.fromRGB(205, 120, 60), Material = M.Metal },
 	Maschine_Antenne = { Color = Color3.fromRGB(150, 156, 166), Material = M.Metal },
 	Maschine_Hebel = { Color = Color3.fromRGB(90, 96, 106), Material = M.Metal },
