@@ -1,7 +1,7 @@
 -- CoinDisplay.client.lua  (das HUD)
 -- Feste Bildschirm-Zonen, nichts überlappt:
 --   oben links    Coins + Milch + Strom ⚡ + Schubkarre (Zahlen zählen hoch), Nächstes Ziel, Wetter (nur bei Events)
---   links Mitte   4 Knöpfe: KARTE (M), KÜHE (I), WERKZEUG (G), BONUS (mit Streak-Zahl)
+--   links Mitte   4 Knöpfe: KARTE (M), KÜHE (I), HOF (U, Hof-Upgrades), BONUS (mit Streak-Zahl)
 --   oben Mitte    Meldungen (max. 3, verschwinden nach 2,5 s)
 --   unten rechts  VERKAUFEN (pulsiert, sobald Milch da ist), darüber der Wert der Milch
 -- Stil und Bausteine kommen aus Theme.lua. Safe-Area: Theme.screenGui (CoreUISafe).
@@ -137,7 +137,30 @@ end
 bindCounter("Coins", coinValue, coinScale, function()
 	playSound(Config.CoinSoundId, 0.6)
 end)
-bindCounter("Milk", milkValue, milkScale)
+-- Milchkanne: "120/200", sobald der Server MilkCapacity setzt (Schritt 2), sonst nur die Zahl.
+-- Voll = rote Zahl (verkaufen!)
+local function updateMilkCan()
+	local milk = player:GetAttribute("Milk") or 0
+	local capacity = player:GetAttribute("MilkCapacity")
+	if capacity then
+		milkValue.Text = ("%s/%s"):format(CowData.FormatNumber(milk), CowData.FormatNumber(capacity))
+		milkValue.TextColor3 = milk >= capacity and Color3.fromRGB(255, 120, 100) or Colors.Text
+	else
+		milkValue.Text = CowData.FormatNumber(milk)
+		milkValue.TextColor3 = Colors.Text
+	end
+end
+local lastMilk = player:GetAttribute("Milk") or 0
+player:GetAttributeChangedSignal("Milk"):Connect(function()
+	local milk = player:GetAttribute("Milk") or 0
+	if milk > lastMilk then
+		pop(milkScale)
+	end
+	lastMilk = milk
+	updateMilkCan()
+end)
+player:GetAttributeChangedSignal("MilkCapacity"):Connect(updateMilkCan)
+updateMilkCan()
 
 ------------------------------------------------------------------------
 -- Cow Farm 2.0: Strom ⚡ (aus der Biogasanlage) und Schubkarre (Mist)
@@ -545,9 +568,10 @@ local function drawToolIcon(face)
 	Theme.border(head, 1.5, Colors.Outline)
 end
 
-sideButton(3, "WERKZEUG", Colors.Orange, "G", drawToolIcon, function()
-	UIBus.ToggleGear:Fire()
-end, 13)
+-- Cow Farm 2.0: statt WERKZEUG (fällt weg) öffnet HOF die Hof-Upgrades (UpgradeClient, Taste U)
+sideButton(3, "HOF", Colors.Orange, "U", drawToolIcon, function()
+	UIBus.OpenPage:Fire("Upgrades")
+end)
 local bonusFace = sideButton(4, "BONUS", Colors.Green, nil, drawGiftIcon, function()
 	UIBus.OpenPage:Fire("Daily")
 end)
