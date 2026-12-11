@@ -36,6 +36,7 @@ local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local FarmBuilder = require(script.Parent:WaitForChild("FarmBuilder"))
 local GearService = require(script.Parent:WaitForChild("GearService"))
 local MilkBridge = require(script.Parent:WaitForChild("MilkBridge"))
+local ManureService = require(script.Parent:WaitForChild("ManureService"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local Config = CowData.Config
@@ -570,7 +571,9 @@ local function endMilking(player, completed)
 	local spot = session.Spot
 	local data = DataService.Get(player)
 	local cow = data and data.Cows[session.CowId]
-	local milk = math.floor(session.Pulls * session.MilkPerPull + 0.5)
+	-- dreckige Kuh (Fladen daneben, setzt ManureManager): 10 % weniger pro Fladen, höchstens 50 %
+	local dirtMultiplier = ManureService.GetDirtMultiplier(spot.Cow:GetAttribute("Dirty"))
+	local milk = math.floor(session.Pulls * session.MilkPerPull * dirtMultiplier + 0.5)
 	-- gestriegelte Kuh: voller Eimer hat mehr Milch (Striegel aus dem Werkzeug-Shop)
 	local brushBonus = (completed and milk > 0) and GearService.TakeMilkBonus(cow) or 1
 	if brushBonus > 1 then
@@ -609,6 +612,9 @@ local function endMilking(player, completed)
 		local cowName = cow and cow.Name or "deiner Kuh"
 		if brushBonus > 1 then
 			cowName ..= " (gestriegelt: +50 % Milch)"
+		end
+		if dirtMultiplier < 1 then
+			cowName ..= (" (dreckig: −%d %% Milch)"):format(math.floor((1 - dirtMultiplier) * 100 + 0.5))
 		end
 		if #mutations == 0 then
 			DataService.Notify(
