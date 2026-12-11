@@ -87,6 +87,9 @@ function Builder.Build(cf)
 
 	local source = getTemplate()
 	for _, name in ipairs(MachineMeshData.Order) do
+		if not source and name == "Maschine_Spule" then
+			continue -- als Ersatz-Block würde die Spule die leuchtende Röhre verdecken
+		end
 		local data = MachineMeshData.Parts[name]
 		local style = STYLE[name] or {}
 		local part
