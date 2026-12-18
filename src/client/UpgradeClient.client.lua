@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CowData = require(Shared:WaitForChild("CowData"))
+local MutationMachineBuilder = require(Shared:WaitForChild("MutationMachineBuilder"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local UIBus = require(script.Parent:WaitForChild("UIBus"))
@@ -653,6 +654,25 @@ local function spinAnimation(finalText, finalColor)
 	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end
 
+-- die Mutations-Maschine, die am nächsten beim Spieler steht (höchstens 80 Studs weg)
+local function nearestMachine()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	local best, bestDistance = nil, 80
+	for _, item in ipairs(workspace:GetDescendants()) do
+		if item.Name == "MutationMachine" and item:IsA("Model") then
+			local distance = (item:GetPivot().Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = item, distance
+			end
+		end
+	end
+	return best
+end
+
 local function previewRoll()
 	local roll = math.random() * 100
 	local sum = 0
@@ -689,10 +709,18 @@ spinFace.Activated:Connect(function()
 		return
 	end
 	local name = mutationName(answer.Mutation)
+	local machineModel = nearestMachine()
+	if machineModel then
+		MutationMachineBuilder.Flash(machineModel, nil) -- rattert los
+	end
 	spinAnimation(
 		name and (name .. "!") or "Niete …",
 		name and (MUTATION_COLORS[answer.Mutation] or Colors.Gold) or Colors.SubText
 	)
+	if machineModel then
+		-- leuchtet in der Farbe des Ergebnisses (Niete: grau)
+		MutationMachineBuilder.Flash(machineModel, MUTATION_COLORS[answer.Mutation] or Color3.fromRGB(150, 150, 150))
+	end
 	if answer.Mutation and answer.NeedsChoice and answer.Previous then
 		flash(
 			mutationStatus,
