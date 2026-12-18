@@ -67,6 +67,8 @@ local function createDefaultData()
 		Power = 0,
 		CartManure = 0,
 		BiogasTank = 0,
+		Upgrades = {}, -- [Upgrade] = Stufe (UpgradeService; fehlt ein Eintrag: Stufe 1)
+		MutationPity = 0, -- Nieten hintereinander an der Mutations-Maschine (MutationService)
 		ReceivedStarterCow = false,
 		TutorialDone = false, -- Einführung für neue Spieler schon gesehen?
 	}
