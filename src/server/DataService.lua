@@ -63,6 +63,10 @@ local function createDefaultData()
 		NextGearId = 1,
 		GearStock = { Cycle = 0, Bought = {} },
 		Farmer = { Owned = false, Paused = false, Liters = 0, Milked = 0 }, -- Auto-Melker-Bauer (FarmerService)
+		-- Cow Farm 2.0: Strom ⚡, Mist in der Schubkarre und in der Biogasanlage (ManureService)
+		Power = 0,
+		CartManure = 0,
+		BiogasTank = 0,
 		ReceivedStarterCow = false,
 		TutorialDone = false, -- Einführung für neue Spieler schon gesehen?
 	}
@@ -345,6 +349,8 @@ function DataService.Sync(player)
 	player:SetAttribute("CowCount", cowCount)
 	player:SetAttribute("LoginStreak", data.LoginStreak.Streak)
 	player:SetAttribute("TutorialDone", data.TutorialDone == true)
+	player:SetAttribute("Power", data.Power) -- Strom ⚡ (ManureManager setzt auch Schubkarre & Co.)
+	player:SetAttribute("CartManure", data.CartManure)
 
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if leaderstats then

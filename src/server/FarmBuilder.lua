@@ -3,7 +3,8 @@
 --
 -- Lokale Plot-Koordinaten (Ursprung = Mitte der Farm, siehe CowData.GetPlotOrigin):
 --   +Z (z = +70)  Hof-Tor mit Schild "Farm von ..." – zeigt zum Marktplatz
---   z = 32 .. 70  Hof: Weg, Scheune + Silo (links), Milch-Stand, Brunnen, Bauernhaus, Hühner (rechts)
+--   z = 32 .. 70  Hof: Weg, Scheune + Silo + Biogasanlage (links), Milch-Stand, Brunnen, Bauernhaus,
+--                 Hühner (rechts)
 --   z = 32        Holzzaun mit offenem Gatter zur Weide
 --   z = -70 .. 32 Weide mit den Kühen (6 x 6 Felder, siehe CowData.GetGridCellLocal)
 --
@@ -15,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CowData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CowData"))
 local Palette = require(ReplicatedStorage.Shared:WaitForChild("Palette"))
 local FarmProps = require(script.Parent:WaitForChild("FarmProps"))
+local BiogasModelBuilder = require(ReplicatedStorage.Shared:WaitForChild("BiogasModelBuilder"))
 
 local Map = CowData.Map
 local World = Palette.World
@@ -262,8 +264,11 @@ local function buildYard(decor, origin, rng)
 	-- links: Scheune (Tor zeigt zum Hofplatz, +X) und Silo dahinter
 	FarmProps.Barn(decor, at(-40, 50, -90))
 	FarmProps.Silo(decor, at(-46, 36.5, -90), 18, 7)
-	FarmProps.Tractor(decor, at(-15, 52, 0))
-	FarmProps.Wheelbarrow(decor, at(-21, 42, 35))
+	-- Biogasanlage (Cow Farm 2.0): Trichter zeigt zur Hof-Mitte, den Prompt "Abladen" setzt ManureManager.
+	-- Der Traktor steht dafür weiter hinten, die Deko-Schubkarre fällt weg (Mist sammelt jetzt der Spieler).
+	local manure = CowData.Manure
+	BiogasModelBuilder.BuildPlant(at(manure.PlantX, manure.PlantZ, manure.PlantYaw)).Parent = decor
+	FarmProps.Tractor(decor, at(-14, 58, 0))
 	FarmProps.RoundBale(decor, at(-24, 36, 90))
 	FarmProps.RoundBale(decor, at(-30, 37, 80))
 	FarmProps.HayBale(decor, at(-24, 62, 0))

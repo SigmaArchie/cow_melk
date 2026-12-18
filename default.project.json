@@ -39,7 +39,8 @@
         "GetGearStock": { "$className": "RemoteFunction" },
         "BuyGear": { "$className": "RemoteFunction" },
         "GearAction": { "$className": "RemoteFunction" },
-        "FarmerAction": { "$className": "RemoteFunction" }
+        "FarmerAction": { "$className": "RemoteFunction" },
+        "ManureCollected": { "$className": "RemoteEvent" }
       }
     },
 
