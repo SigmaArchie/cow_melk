@@ -96,11 +96,27 @@ CowData.Manure = {
 	TankMax = 100, -- so viel Mist passt in die Biogasanlage
 	ProcessRate = 1, -- Mist pro Sekunde, den die Anlage verarbeitet
 	PowerPerManure = 1, -- Strom ⚡ pro verarbeitetem Mist
-	-- Lage der Biogasanlage auf dem Hof (lokale Plot-Koordinaten, siehe FarmBuilder): links vom Hofplatz,
-	-- Trichter (Vorderseite) zeigt zur Hof-Mitte (+X)
-	PlantX = -17,
-	PlantZ = 45,
+	-- Lage der Biogasanlage auf dem Hof (lokale Plot-Koordinaten, siehe FarmBuilder): links vom Weg,
+	-- Trichter (Vorderseite) zeigt zur Hof-Mitte (+X). Das Gelände ist 34 breit und 28 tief.
+	PlantX = -34,
+	PlantZ = 66,
 	PlantYaw = -90,
+
+	-- Mist-Kombo: wer schnell hintereinander einsammelt, bekommt für jeden ComboStep-ten Fladen extra Mist
+	ComboTime = 4, -- Sekunden bis zum nächsten Fladen, sonst beginnt die Kombo neu
+	ComboStep = 5,
+	ComboBonus = 5, -- Mist extra
+}
+
+-- Goldregen: ab und zu regnet es auf ALLEN Farmen goldene Fladen (GoldRainManager, GoldRainClient)
+CowData.GoldRain = {
+	Interval = 480, -- Sekunden zwischen zwei Goldregen
+	StudioInterval = 90, -- in Studio zum Testen öfter
+	WarnTime = 10, -- Sekunden Ankündigung vorher
+	Duration = 30, -- so lange fallen Fladen
+	PilesPerFarm = 12,
+	Amount = 10, -- Mist pro Regen-Fladen (machen keine Kuh dreckig)
+	Lifetime = 60, -- danach verschwinden liegengebliebene Regen-Fladen
 }
 
 ------------------------------------------------------------------------
@@ -181,10 +197,10 @@ CowData.MachineMutations.Blitz.Color = Color3.fromRGB(120, 200, 255)
 CowData.MutationMachine = {
 	PityMax = 5, -- nach so vielen Nieten hintereinander kommt sicher eine Mutation
 	CostByTier = { 200, 300, 500, 900, 1500, 2400, 3600, 5000 }, -- Strom pro Dreh nach Stufe der Art
-	-- Lage auf dem Hof (lokale Plot-Koordinaten): vor dem Weide-Zaun neben der Biogasanlage,
+	-- Lage auf dem Hof (lokale Plot-Koordinaten): zwischen Weide-Zaun und Biogasanlage,
 	-- Vorderseite zeigt zur Hof-Mitte (+X)
-	X = -9,
-	Z = 37,
+	X = -16,
+	Z = 42,
 	Yaw = -90,
 }
 
@@ -220,15 +236,18 @@ CowData.Map = {
 	-- Marktplatz in der Mitte
 	HubRadius = 64, -- runder Pflaster-Platz
 	ShopRadius = 40, -- Abstand der Shop-Mitte vom Brunnen
-	RingRoadRadius = 108, -- Feldweg im Kreis vor den Farm-Toren
+	RingRoadRadius = 122, -- Feldweg im Kreis vor den Farm-Toren
 
 	-- Farmen (Bauernhöfe). Lokale Plot-Koordinaten: +Z = Hof-Tor (zeigt zur Kartenmitte),
 	-- dahinter der Hof (Scheune, Silo, Milch-Stand), ganz hinten (-Z) die Weide mit den Kühen.
-	PlotWidth = 108, -- quer (lokal X)
-	PlotDepth = 140, -- von der Mitte weg (lokal Z)
+	-- Der Ursprung liegt NICHT in der Mitte: die Weide (-Z) blieb gleich, nur der Hof (+Z) wurde größer.
+	PlotWidth = 140, -- quer (lokal X)
+	PlotBackZ = -70, -- hintere Kante (Weide)
+	PlotFrontZ = 110, -- vordere Kante (Hof-Tor)
+	PlotDepth = 180, -- PlotFrontZ - PlotBackZ
 	PlotsPerRing = 6,
-	PlotRingRadius = 185, -- Abstand der Farm-Mitte vom Brunnen (innerer Ring)
-	PlotRingSpacing = 165, -- jeder weitere Ring liegt so viel weiter außen
+	PlotRingRadius = 242, -- Abstand des Farm-Ursprungs vom Brunnen (innerer Ring); Tor bei 242 - 110 = 132
+	PlotRingSpacing = 210, -- jeder weitere Ring liegt so viel weiter außen
 	PastureFrontZ = 32, -- Zaun zwischen Hof (+Z) und Weide (-Z)
 
 	-- Raster auf der Weide (Plätze für Kühe), in lokalen Plot-Koordinaten.
@@ -1438,7 +1457,7 @@ function CowData.IsGearPositionValid(x, z)
 	end
 	local map = CowData.Map
 	local margin = CowData.GearSettings.EdgeMargin
-	return math.abs(x) <= map.PlotWidth / 2 - margin and math.abs(z) <= map.PlotDepth / 2 - margin
+	return math.abs(x) <= map.PlotWidth / 2 - margin and z >= map.PlotBackZ + margin and z <= map.PlotFrontZ - margin
 end
 
 -- Wirkt Werkzeug an der Stelle (x, z) auf die Kuh mit diesem Feld? (Abstand zum Kuh-Platz <= Radius)
