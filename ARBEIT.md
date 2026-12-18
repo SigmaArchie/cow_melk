@@ -9,6 +9,7 @@ geschrieben wird.
 | Wer | Aufgabe | Branch | Belegte Dateien | Stand |
 |---|---|---|---|---|
 | Maxi | Schritt 1 Server: Mist + Biogas (Schnittstelle unten) | `feature/mist-biogas` | neu: `src/server/ManureService.lua`, `src/server/ManureManager.server.lua`; kleine Ergänzungen: `src/server/DataService.lua`, `src/server/FarmBuilder.lua`, `src/server/CowManager.server.lua`, `src/shared/CowData.lua`, `default.project.json` | fertig, PR #13 offen (in Studio noch nicht getestet) |
+| Maxi | Schritt 2 Server: Hof-Upgrades, Mutations-Maschine, Milchkanne (Schnittstelle unten), Tutorial erklärt Mist + Strom. Werkzeug-Shop/Hotbar bleiben noch, bis `InventoryClient`/`MenuUI` frei sind | `feature/upgrades-server` (baut auf PR #13 auf) | neu: `src/server/UpgradeService.lua`, `src/server/UpgradeManager.server.lua`, `src/server/MutationService.lua`, `src/server/MutationManager.server.lua`; geändert: alle Dateien aus PR #13, `src/server/FarmerManager.server.lua`, `src/server/PlayerDataManager.server.lua`, `src/client/TutorialClient.client.lua` | in Arbeit |
 | Archie | UI-Redesign: HUD und Fenster neu gestalten (Stil zentral in Theme/Palette) | `feature/ui-redesign` | `src/client/Theme.lua`, `src/shared/Palette.lua`, `src/client/CoinDisplay.client.lua`, `src/client/MenuUI.client.lua`, `src/client/InventoryClient.client.lua`; `src/client/UpgradeClient.client.lua` erst nach PR #12 | pausiert bis Fr 18.12. (Entwürfe wirkten zu sehr nach KI, neuer Anlauf) |
 
 ## Cow Farm 2.0 – der Plan
