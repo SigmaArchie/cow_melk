@@ -3,8 +3,8 @@
 --
 -- Lokale Plot-Koordinaten (Ursprung = Mitte der Farm, siehe CowData.GetPlotOrigin):
 --   +Z (z = +70)  Hof-Tor mit Schild "Farm von ..." – zeigt zum Marktplatz
---   z = 32 .. 70  Hof: Weg, Scheune + Silo + Biogasanlage (links), Milch-Stand, Brunnen, Bauernhaus,
---                 Hühner (rechts)
+--   z = 32 .. 70  Hof: Weg, Scheune + Silo + Biogasanlage + Mutations-Maschine (links),
+--                 Milch-Stand, Brunnen, Bauernhaus, Hühner (rechts)
 --   z = 32        Holzzaun mit offenem Gatter zur Weide
 --   z = -70 .. 32 Weide mit den Kühen (6 x 6 Felder, siehe CowData.GetGridCellLocal)
 --
@@ -17,6 +17,7 @@ local CowData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 local Palette = require(ReplicatedStorage.Shared:WaitForChild("Palette"))
 local FarmProps = require(script.Parent:WaitForChild("FarmProps"))
 local BiogasModelBuilder = require(ReplicatedStorage.Shared:WaitForChild("BiogasModelBuilder"))
+local MutationMachineBuilder = require(ReplicatedStorage.Shared:WaitForChild("MutationMachineBuilder"))
 
 local Map = CowData.Map
 local World = Palette.World
@@ -268,19 +269,22 @@ local function buildYard(decor, origin, rng)
 	-- Der Traktor steht dafür weiter hinten, die Deko-Schubkarre fällt weg (Mist sammelt jetzt der Spieler).
 	local manure = CowData.Manure
 	BiogasModelBuilder.BuildPlant(at(manure.PlantX, manure.PlantZ, manure.PlantYaw)).Parent = decor
+	-- Mutations-Maschine: Schild zeigt zur Hof-Mitte, den Prompt "Mutation" setzt MutationManager
+	local machine = CowData.MutationMachine
+	MutationMachineBuilder.Build(at(machine.X, machine.Z, machine.Yaw)).Parent = decor
 	FarmProps.Tractor(decor, at(-14, 58, 0))
-	FarmProps.RoundBale(decor, at(-24, 36, 90))
+	FarmProps.RoundBale(decor, at(-25.2, 35.6, 90))
 	FarmProps.RoundBale(decor, at(-30, 37, 80))
-	FarmProps.HayBale(decor, at(-24, 62, 0))
-	FarmProps.HayBale(decor, at(-24, 64.6, 0))
-	FarmProps.HayBale(decor, origin * CFrame.new(-24, GROUND + 1.8, 63.3) * CFrame.Angles(0, math.rad(8), 0))
-	FarmProps.Crate(decor, at(-27, 43.4, 15), 1.8)
-	FarmProps.Crate(decor, at(-26.4, 41.2, -10), 1.5)
+	FarmProps.HayBale(decor, at(-26, 62, 0))
+	FarmProps.HayBale(decor, at(-26, 64.6, 0))
+	FarmProps.HayBale(decor, origin * CFrame.new(-26, GROUND + 1.8, 63.3) * CFrame.Angles(0, math.rad(8), 0))
+	FarmProps.Crate(decor, at(-25.4, 43.6, 15), 1.8)
+	FarmProps.Crate(decor, at(-25.1, 41.3, -10), 1.5)
 	FarmProps.Tree(decor, at(-45, 64), { Scale = 1.15, Rng = rng })
 	FarmProps.Bench(decor, at(-34, 66, 180))
 
 	-- am Weide-Zaun: Wassertrog und Heuraufe (die Kühe "fressen über den Zaun")
-	FarmProps.Trough(decor, at(-14, 34.3), 6)
+	FarmProps.Trough(decor, at(-15.5, 34.3), 6)
 	FarmProps.HayRack(decor, at(14, 34.4), 6)
 
 	-- rechts: Brunnen, Milchkannen, Bauernhaus, Hühnerstall
