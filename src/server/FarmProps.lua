@@ -1959,4 +1959,79 @@ function FarmProps.Pond(parent, cf, radius, rng)
 	return model
 end
 
+------------------------------------------------------------------------
+-- Hecke und Weide-Unterstand
+------------------------------------------------------------------------
+
+-- geschnittene Hecke (Länge entlang X), hellere Oberseite
+function FarmProps.Hedge(parent, cf, length, height)
+	local h = height or 2.2
+	local model = newModel(parent, "Hedge", cf)
+	part(
+		model,
+		"Hedge",
+		Vector3.new(length, h, 1.2),
+		cf * CFrame.new(0, h / 2, 0),
+		Colors.LeafDark,
+		Enum.Material.Grass
+	)
+	soft(
+		model,
+		"HedgeTop",
+		Vector3.new(length + 0.15, 0.3, 1.35),
+		cf * CFrame.new(0, h, 0),
+		Colors.LeafLight,
+		Enum.Material.Grass,
+		TINY
+	)
+	return model
+end
+
+-- offener Unterstand für die Kühe: 14 (X) x 9 (Z), vorne (-Z) offen, Pultdach, Stroh auf dem Boden
+function FarmProps.Shelter(parent, cf)
+	local model = newModel(parent, "Shelter", cf)
+	soft(model, "Straw", Vector3.new(13.4, 0.24, 8.4), cf * CFrame.new(0, 0.12, 0), World.Hay, Enum.Material.Fabric)
+	for _, x in ipairs({ -6.7, 6.7 }) do
+		for _, z in ipairs({ -4.1, 4.1 }) do
+			local height = z < 0 and 7.1 or 5.7
+			part(
+				model,
+				"ShelterPost",
+				Vector3.new(0.6, height, 0.6),
+				cf * CFrame.new(x, height / 2, z),
+				World.WoodDark,
+				Enum.Material.Wood
+			)
+		end
+		part(
+			model,
+			"ShelterSide",
+			Vector3.new(0.3, 3, 7.6),
+			cf * CFrame.new(x, 1.7, 0),
+			Colors.BarnRed,
+			Enum.Material.WoodPlanks
+		)
+	end
+	part(
+		model,
+		"ShelterBack",
+		Vector3.new(12.8, 5.2, 0.3),
+		cf * CFrame.new(0, 2.8, 4.1),
+		Colors.BarnRed,
+		Enum.Material.WoodPlanks
+	)
+	-- Dach fällt nach hinten ab, weiße Kante vorne
+	local roof = cf * CFrame.new(0, 6.65, 0) * CFrame.Angles(math.rad(9.7), 0, 0)
+	part(model, "ShelterRoof", Vector3.new(15, 0.4, 10), roof, Colors.Roof, ROOF_SHINGLES)
+	soft(
+		model,
+		"ShelterTrim",
+		Vector3.new(15.1, 0.6, 0.25),
+		roof * CFrame.new(0, 0, -5.1),
+		Colors.Trim,
+		Enum.Material.WoodPlanks
+	)
+	return model
+end
+
 return FarmProps
