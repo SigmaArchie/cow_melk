@@ -6,12 +6,13 @@
 --   data.CartManure = Mist in der Schubkarre
 --   data.BiogasTank = Mist in der Biogasanlage, der noch zu Strom wird
 --
--- Schubkarre, Magnet, Tank und Tempo hängen später von den Hof-Upgrades ab (Schritt 2): dafür gibt es
--- schon die Get...-Funktionen, die bekommen dann nur noch die Upgrade-Stufen dazu.
+-- Schubkarre, Magnet und Tempo kommen aus den Hof-Upgrades (UpgradeService), der Tank wächst mit der
+-- Schubkarre mit.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CowData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CowData"))
+local UpgradeService = require(script.Parent:WaitForChild("UpgradeService"))
 
 local ManureService = {}
 
@@ -29,40 +30,42 @@ end
 -- Daten
 ------------------------------------------------------------------------
 function ManureService.Ensure(data)
+	UpgradeService.Ensure(data) -- zuerst: davon hängt ab, wie viel in Schubkarre und Tank passt
 	data.Power = cleanNumber(data.Power)
 	data.CartManure = math.min(cleanNumber(data.CartManure), ManureService.GetCartCapacity(data))
 	data.BiogasTank = math.min(cleanNumber(data.BiogasTank), ManureService.GetTankMax(data))
 	return data
 end
 
-function ManureService.GetCartCapacity(_data)
-	return Settings.StartCartCapacity
+function ManureService.GetCartCapacity(data)
+	return UpgradeService.GetValue(data, "Cart")
 end
 
-function ManureService.GetMagnetRadius(_data)
-	return Settings.StartMagnetRadius
+function ManureService.GetMagnetRadius(data)
+	return UpgradeService.GetValue(data, "Magnet")
 end
 
-function ManureService.GetTankMax(_data)
-	return Settings.TankMax
+-- Vier volle Schubkarren passen immer hinein
+function ManureService.GetTankMax(data)
+	return math.max(Settings.TankMax, 4 * ManureService.GetCartCapacity(data))
 end
 
-function ManureService.GetProcessRate(_data)
-	return Settings.ProcessRate
+function ManureService.GetProcessRate(data)
+	return UpgradeService.GetValue(data, "Turbo")
 end
 
 ------------------------------------------------------------------------
 -- Fladen
 ------------------------------------------------------------------------
--- Mist in einem Fladen dieser Kuh-Art (golden = 25-fach)
-function ManureService.GetPileAmount(rarity, golden)
+-- Mist in einem Fladen dieser Kuh-Art (golden = 25-fach; cow optional: Faktor der Maschinen-Mutation)
+function ManureService.GetPileAmount(rarity, golden, cow)
 	local info = CowData.Rarities[rarity] or CowData.Rarities.Common
 	local amounts = Settings.AmountByTier
 	local amount = amounts[math.clamp(info.Tier or 1, 1, #amounts)]
 	if golden then
 		amount *= Settings.GoldenMultiplier
 	end
-	return amount
+	return math.floor(amount * CowData.GetMachineManureFactor(cow))
 end
 
 function ManureService.RollGolden(rng)
