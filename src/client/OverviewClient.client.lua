@@ -92,15 +92,22 @@ Theme.corner(north, 6)
 Theme.border(north, 2.5, Colors.Outline)
 
 -- quadratischer Ausschnitt um die Kartenmitte, groß genug für alle Farmen
-local bounds = { MinX = -270, MaxX = 270, MinZ = -270, MaxZ = 270 }
+-- (Werte kommen aus computeBounds)
+local bounds = { MinX = -330, MaxX = 330, MinZ = -330, MaxZ = 330 }
 local mapScale, mapOffset = 1, Vector2.zero
 
+-- Der Farm-Ursprung liegt nicht in der Mitte der Farm: vorne (Tor, zur Kartenmitte) PlotFrontZ,
+-- hinten (Weide, nach außen) PlotBackZ. Abstand vom Brunnen = Ursprung minus lokales Z.
 local function computeBounds()
-	local radius = Map.PlotRingRadius + Map.PlotDepth / 2 + 12
+	-- Abstand der hinteren Farm-Ecken vom Brunnen + etwas Rand
+	local function outerRadius(originRadius)
+		return Vector2.new(originRadius - Map.PlotBackZ, Map.PlotWidth / 2).Magnitude + 8
+	end
+	local radius = outerRadius(Map.PlotRingRadius)
 	for _, other in ipairs(Players:GetPlayers()) do
 		local slot = other:GetAttribute("PlotSlot")
 		if slot then
-			radius = math.max(radius, CowData.GetPlotOrigin(slot).Position.Magnitude + Map.PlotDepth / 2 + 12)
+			radius = math.max(radius, outerRadius(CowData.GetPlotOrigin(slot).Position.Magnitude))
 		end
 	end
 	bounds.MinX, bounds.MaxX, bounds.MinZ, bounds.MaxZ = -radius, radius, -radius, radius
@@ -187,10 +194,20 @@ local function drawMap()
 
 	-- Feldwege: vom Platz zu den Farm-Toren und Ringweg davor
 	local step = 360 / Map.PlotsPerRing
-	local gate = Map.PlotRingRadius - Map.PlotDepth / 2
+	local gate = Map.PlotRingRadius - Map.PlotFrontZ
 	for k = 0, Map.PlotsPerRing - 1 do
 		local x, z = polar(k * step, (Map.HubRadius + gate) / 2)
 		box(x, z, 9, gate - Map.HubRadius, k * step, DIRT)
+	end
+	-- Pfade durch die Lücken zu den Toren des zweiten Rings (nur wenn dort jemand wohnt)
+	for _, other in ipairs(Players:GetPlayers()) do
+		local slot = other:GetAttribute("PlotSlot")
+		if slot and slot > Map.PlotsPerRing then
+			local angle = CowData.GetPlotAngle(slot)
+			local outerGate = CowData.GetPlotOrigin(slot).Position.Magnitude - Map.PlotFrontZ
+			local x, z = polar(angle, (Map.RingRoadRadius + outerGate) / 2)
+			box(x, z, 5, outerGate - Map.RingRoadRadius, angle, DIRT)
+		end
 	end
 	local ring = box(0, 0, Map.RingRoadRadius * 2, Map.RingRoadRadius * 2, 0, DIRT)
 	ring.BackgroundTransparency = 1
@@ -207,12 +224,13 @@ local function drawMap()
 	for _, other in ipairs(Players:GetPlayers()) do
 		local slot = other:GetAttribute("PlotSlot")
 		if slot then
-			local origin = CowData.GetPlotOrigin(slot).Position
+			local originRadius = CowData.GetPlotOrigin(slot).Position.Magnitude
 			local mine = other == player
 			local angle = CowData.GetPlotAngle(slot)
+			local plotX, plotZ = polar(angle, originRadius - (Map.PlotFrontZ + Map.PlotBackZ) / 2)
 			local plot = box(
-				origin.X,
-				origin.Z,
+				plotX,
+				plotZ,
 				Map.PlotWidth,
 				Map.PlotDepth,
 				angle + 180,
@@ -221,10 +239,12 @@ local function drawMap()
 			Theme.corner(plot, 6)
 			Theme.border(plot, mine and 3 or 1.5, mine and Colors.Blue or Colors.Outline)
 			-- Hof (Tor-Seite) etwas heller/erdig
-			local yardX, yardZ = polar(angle, origin.Magnitude - (Map.PlotDepth / 2 + Map.PastureFrontZ) / 2)
-			local yardDepth = Map.PlotDepth / 2 - Map.PastureFrontZ
+			local yardX, yardZ = polar(angle, originRadius - (Map.PlotFrontZ + Map.PastureFrontZ) / 2)
+			local yardDepth = Map.PlotFrontZ - Map.PastureFrontZ
 			box(yardX, yardZ, Map.PlotWidth - 6, yardDepth - 4, angle + 180, DIRT).BackgroundTransparency = 0.35
-			mapText(mine and "DU" or other.DisplayName, origin.X, origin.Z, mine and 15 or 12, Colors.Text)
+			-- Name auf der Weide, damit der Hof frei bleibt
+			local labelX, labelZ = polar(angle, originRadius - (Map.PastureFrontZ + Map.PlotBackZ) / 2)
+			mapText(mine and "DU" or other.DisplayName, labelX, labelZ, mine and 15 or 12, Colors.Text)
 			if mine then
 				clickable(plot, function()
 					teleport("Farm")

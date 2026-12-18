@@ -1421,7 +1421,9 @@ end
 --   * zwischen den Farmen: Windmühle + Weizen, Teich, Obstgarten, Kürbisse, Blumenfeld + Bienen,
 --     Traktor + Heu (jeweils links und rechts eines Pfads nach außen)
 --   * Waldrand hinter den Farmen, Hügel ganz außen
--- Farmen: innerer Ring bei 0°, 60°, ... (Tor bei Radius 115), Lücken dazwischen bei 30°, 90°, ...
+-- Farmen: innerer Ring bei 0°, 60°, ... (Radius 132 bis 312), Lücken dazwischen bei 30°, 90°, ...
+-- Zweiter Ring (ab Spieler 7) in den Lücken bei 30°, 90°, ... (Radius 342 bis 522).
+-- Der Farm-Ursprung liegt nicht in der Mitte: vorne (Tor) PlotFrontZ, hinten (Weide) PlotBackZ.
 ------------------------------------------------------------------------
 local country = Instance.new("Folder")
 country.Name = "Countryside"
@@ -1429,10 +1431,13 @@ country.Parent = layoutFolder
 
 local countryRng = Random.new(77)
 local DIRT = Colors.Dirt
-local GATE_RADIUS = Map.PlotRingRadius - Map.PlotDepth / 2 -- 115: Tor der inneren Farmen
+local GATE_RADIUS = Map.PlotRingRadius - Map.PlotFrontZ -- 132: Tor der inneren Farmen
+local BACK_RADIUS = Map.PlotRingRadius - Map.PlotBackZ -- 312: hintere Kante der inneren Farmen
+local OUTER_GATE_RADIUS = GATE_RADIUS + Map.PlotRingSpacing -- 342: Tor der Farmen im zweiten Ring
 local PLOT_STEP = 360 / Map.PlotsPerRing
 
--- Feldwege: vom Platz zu jedem Tor, Ringweg vor den Toren, Pfade in die Lücken nach außen
+-- Feldwege: vom Platz zu jedem Tor, Ringweg vor den Toren, Pfade durch die Lücken bis zu den
+-- Toren des zweiten Rings
 do
 	for k = 0, Map.PlotsPerRing - 1 do
 		local angle = k * PLOT_STEP
@@ -1447,7 +1452,7 @@ do
 			Enum.Material.Ground,
 			0.1
 		)
-		local g0, g1 = Map.RingRoadRadius + 3, 250
+		local g0, g1 = Map.RingRoadRadius + 3, OUTER_GATE_RADIUS + 1
 		FarmProps.Strip(
 			country,
 			"Footpath",
@@ -1459,12 +1464,12 @@ do
 			0.08
 		)
 		-- Laternen am Weg (abwechselnd links/rechts, Ausleger über dem Weg)
-		for i, r in ipairs({ 80, 100 }) do
+		for i, r in ipairs({ 80, 106 }) do
 			local side = i % 2 == 0 and 1 or -1
 			FarmProps.Lantern(
 				country,
 				onRing(angle, r) * CFrame.new(side * 6, 0, 0) * CFrame.Angles(0, math.rad(side * 90), 0),
-				r == 100
+				i == 2
 			)
 		end
 	end
@@ -1487,7 +1492,8 @@ do
 	end
 end
 
--- Wiese zwischen Platz und Ringweg: Bäume, Büsche, Blumen, Steine
+-- Wiese zwischen Platz (64) und Ringweg (118): in jedem Abschnitt ein kleines Feld (abwechselnd
+-- Blumen und Weizen) mit Bank, rundherum Bäume, Büsche, Blumen, Steine
 do
 	for k = 0, Map.PlotsPerRing - 1 do
 		local c = k * PLOT_STEP + PLOT_STEP / 2
@@ -1500,9 +1506,21 @@ do
 		FarmProps.Bush(country, at(c, 70), 1.1)
 		FarmProps.Bush(country, at(c + 21, 95), 0.9)
 		FarmProps.Bush(country, at(c - 22, 71), 1)
-		FarmProps.Rock(country, at(c - 4, 99), countryRng:NextNumber(0.8, 1.2))
-		FarmProps.Wildflowers(country, at(c + 3, 90), 5, 10, countryRng)
-		FarmProps.Wildflowers(country, at(c - 18, 100), 3, 6, countryRng)
+		FarmProps.Rock(country, at(c - 9, 111), countryRng:NextNumber(0.8, 1.2))
+		FarmProps.Wildflowers(country, at(c + 6, 81), 5, 10, countryRng)
+		FarmProps.Wildflowers(country, at(c - 18, 99), 3, 6, countryRng)
+
+		if k % 2 == 0 then
+			FarmProps.FlowerField(country, at(c, 98, c), 22, 13)
+		else
+			FarmProps.WheatField(country, at(c, 98, c), 22, 13)
+			FarmProps.RoundBale(country, at(c + 10, 87, c + 25))
+		end
+		FarmProps.Bench(country, at(c, 111, c)) -- Blick über das Feld zum Platz
+		FarmProps.Tree(country, at(c - 20, 108), { Scale = countryRng:NextNumber(1, 1.3), Rng = countryRng })
+		FarmProps.Tree(country, at(c + 15, 108), { Scale = countryRng:NextNumber(1, 1.3), Rng = countryRng })
+		FarmProps.Bush(country, at(c + 7, 112), 1)
+		FarmProps.Wildflowers(country, at(c + 23, 106), 3, 6, countryRng)
 	end
 end
 
@@ -1513,32 +1531,32 @@ do
 
 	-- 30°: Windmühle und Weizenfeld
 	themes[1] = function(place)
-		FarmProps.Windmill(country, place(-24, 205, 180))
-		FarmProps.WheatField(country, place(26, 210, 0), 20, 26)
-		FarmProps.Scarecrow(country, place(26, 206, 180))
-		FarmProps.HayBale(country, place(11, 182, 20))
-		FarmProps.HayBale(country, place(11.5, 182.3, 15) * CFrame.new(0, 1.8, 0))
-		FarmProps.Cart(country, place(-10, 172, 160))
+		FarmProps.Windmill(country, place(-24, 241, 180))
+		FarmProps.WheatField(country, place(26, 246, 0), 20, 26)
+		FarmProps.Scarecrow(country, place(26, 242, 180))
+		FarmProps.HayBale(country, place(11, 218, 20))
+		FarmProps.HayBale(country, place(11.5, 218.3, 15) * CFrame.new(0, 1.8, 0))
+		FarmProps.Cart(country, place(-10, 208, 160))
 	end
 	-- 90°: Teich mit Enten, Bank, Bäume
 	themes[2] = function(place)
-		FarmProps.Pond(country, place(-22, 206, 0), 11, countryRng)
-		FarmProps.Bench(country, place(-6, 196, -90))
-		FarmProps.Tree(country, place(20, 190), { Scale = 1.3, Rng = countryRng })
-		FarmProps.Tree(country, place(30, 224), { Scale = 1.5, Rng = countryRng })
-		FarmProps.Tree(country, place(14, 242), { Scale = 1.1, Rng = countryRng })
-		FarmProps.Bush(country, place(-30, 186), 1.2)
-		FarmProps.Rock(country, place(10, 176), 1.3)
+		FarmProps.Pond(country, place(-22, 242, 0), 11, countryRng)
+		FarmProps.Bench(country, place(-6, 232, -90))
+		FarmProps.Tree(country, place(20, 226), { Scale = 1.3, Rng = countryRng })
+		FarmProps.Tree(country, place(30, 260), { Scale = 1.5, Rng = countryRng })
+		FarmProps.Tree(country, place(14, 278), { Scale = 1.1, Rng = countryRng })
+		FarmProps.Bush(country, place(-30, 222), 1.2)
+		FarmProps.Rock(country, place(10, 212), 1.3)
 	end
 	-- 150°: Obstgarten mit Apfelbäumen und Apfelkisten
 	themes[3] = function(place)
-		for _, u in ipairs({ 178, 202, 226 }) do
+		for _, u in ipairs({ 214, 238, 262 }) do
 			for _, v in ipairs({ -24, -12, 12, 24 }) do
 				FarmProps.Tree(country, place(v, u), { Scale = 0.95, Fruit = true, Shade = 0.4, Rng = countryRng })
 			end
 		end
 		for i, v in ipairs({ 6, 7.4 }) do
-			local crate = place(v, 188 + i * 2.2, countryRng:NextNumber(-20, 20))
+			local crate = place(v, 224 + i * 2.2, countryRng:NextNumber(-20, 20))
 			FarmProps.Crate(country, crate, 1.6)
 			for j = 1, 3 do
 				FarmProps.Ball(
@@ -1555,32 +1573,32 @@ do
 	end
 	-- 210°: Kürbisbeet mit Vogelscheuche, Heuballen, Karren
 	themes[4] = function(place)
-		FarmProps.PumpkinPatch(country, place(-24, 202, 0), 18, 22, countryRng)
-		FarmProps.Scarecrow(country, place(-24, 202, 180))
-		FarmProps.RoundBale(country, place(16, 185, 70))
-		FarmProps.RoundBale(country, place(20.5, 189, 85))
-		FarmProps.RoundBale(country, place(28, 214, 10))
-		FarmProps.Cart(country, place(14, 228, 200))
+		FarmProps.PumpkinPatch(country, place(-24, 238, 0), 18, 22, countryRng)
+		FarmProps.Scarecrow(country, place(-24, 238, 180))
+		FarmProps.RoundBale(country, place(16, 221, 70))
+		FarmProps.RoundBale(country, place(20.5, 225, 85))
+		FarmProps.RoundBale(country, place(28, 250, 10))
+		FarmProps.Cart(country, place(14, 264, 200))
 	end
 	-- 270°: Blumenfeld, Bienenstöcke, Sonnenblumen
 	themes[5] = function(place)
-		FarmProps.FlowerField(country, place(24, 206, 0), 22, 26)
+		FarmProps.FlowerField(country, place(24, 242, 0), 22, 26)
 		for i, offset in ipairs({ -3, 0, 3 }) do
-			FarmProps.Beehive(country, place(-13 + offset, 186 + i * 0.6, 180 + offset * 4))
+			FarmProps.Beehive(country, place(-13 + offset, 222 + i * 0.6, 180 + offset * 4))
 		end
-		FarmProps.Sunflowers(country, place(-26, 214, 180), 6, countryRng)
-		FarmProps.Sunflowers(country, place(-26, 220, 180), 5, countryRng)
+		FarmProps.Sunflowers(country, place(-26, 250, 180), 6, countryRng)
+		FarmProps.Sunflowers(country, place(-26, 256, 180), 5, countryRng)
 	end
 	-- 330°: Traktor, Heu-Stapel, zweites Weizenfeld
 	themes[6] = function(place)
-		FarmProps.Tractor(country, place(-16, 190, 150))
+		FarmProps.Tractor(country, place(-16, 226, 150))
 		for i = 0, 2 do
-			FarmProps.HayBale(country, place(-24, 208 + i * 2.6, 90))
+			FarmProps.HayBale(country, place(-24, 244 + i * 2.6, 90))
 		end
-		FarmProps.HayBale(country, place(-24, 210.6, 90) * CFrame.new(0, 1.8, 0))
-		FarmProps.RoundBale(country, place(16, 180, 0))
-		FarmProps.RoundBale(country, place(20, 184, 30))
-		FarmProps.WheatField(country, place(28, 220, 0), 18, 24)
+		FarmProps.HayBale(country, place(-24, 246.6, 90) * CFrame.new(0, 1.8, 0))
+		FarmProps.RoundBale(country, place(16, 216, 0))
+		FarmProps.RoundBale(country, place(20, 220, 30))
+		FarmProps.WheatField(country, place(28, 256, 0), 18, 24)
 	end
 
 	for k = 0, Map.PlotsPerRing - 1 do
@@ -1594,11 +1612,11 @@ do
 
 		-- Hecke aus Bäumen und Büschen entlang der Farm-Zäune (trennt die Farmen, rahmt das Thema ein)
 		local half = math.rad(PLOT_STEP / 2)
-		for i, u in ipairs({ 150, 172, 194, 216, 238, 260 }) do
+		for i, u in ipairs({ 182, 204, 226, 248, 270, 292 }) do
 			-- so viel Platz ist seitlich bis zum Zaun der Nachbar-Farm
 			local limit = (u * math.sin(half) - (Map.PlotWidth / 2 + 2)) / math.cos(half)
 			for _, side in ipairs({ -1, 1 }) do
-				local cf = place(side * (limit - 4), u)
+				local cf = place(side * (limit - 5), u)
 				if (i + (side == 1 and 1 or 0)) % 2 == 0 then
 					FarmProps.Tree(country, cf, { Scale = countryRng:NextNumber(1, 1.35), Rng = countryRng })
 				else
@@ -1606,23 +1624,37 @@ do
 				end
 			end
 		end
-		-- Rastplatz am Ende des Pfads, Büsche am Anfang
-		FarmProps.Bench(country, place(4.5, 246, 90))
-		FarmProps.Lantern(country, place(-4, 248, -90), false)
-		FarmProps.Bush(country, place(-5, 122), 0.9)
-		FarmProps.Bush(country, place(5.5, 128), 0.8)
-		FarmProps.Wildflowers(country, place(-9, 160), 4, 8, countryRng)
-		FarmProps.Wildflowers(country, place(10, 236), 4, 8, countryRng)
+		-- Engstelle zwischen den Farm-Ecken (ab u = 149): nur kleine Büsche am Pfad
+		FarmProps.Bush(country, place(-5.8, 136), 0.9)
+		FarmProps.Bush(country, place(5.8, 138), 0.8)
+		FarmProps.Bush(country, place(-8, 168), 1)
+		FarmProps.Bush(country, place(8, 170), 1)
+		-- Rastplatz am Pfad
+		FarmProps.Bench(country, place(5.6, 284, 90))
+		FarmProps.Lantern(country, place(-4, 286, -90), false)
+		FarmProps.Wildflowers(country, place(-11, 192), 4, 8, countryRng)
+		FarmProps.Wildflowers(country, place(10, 272), 4, 8, countryRng)
+		-- hinter den Themen, vor den Toren des zweiten Rings: ein Acker, Bäume, Blumen
+		local side = k % 2 == 0 and 1 or -1
+		if k % 2 == 0 then
+			FarmProps.WheatField(country, place(side * 32, 312, 0), 28, 20)
+		else
+			FarmProps.FlowerField(country, place(side * 32, 312, 0), 28, 20)
+		end
+		FarmProps.Tree(country, place(side * -22, 304), { Scale = countryRng:NextNumber(1.2, 1.5), Rng = countryRng })
+		FarmProps.Tree(country, place(side * -42, 316), { Scale = countryRng:NextNumber(1.2, 1.5), Rng = countryRng })
+		FarmProps.Wildflowers(country, place(side * -14, 322), 5, 10, countryRng)
 	end
 end
 
--- Waldrand hinter den inneren Farmen (nicht dort, wo ab Spieler 7 der zweite Ring entsteht)
+-- Waldrand hinter den inneren Farmen (nicht dort, wo ab Spieler 7 der zweite Ring entsteht:
+-- darum höchstens 15° neben der Farm-Achse)
 do
 	for k = 0, Map.PlotsPerRing - 1 do
 		local center = k * PLOT_STEP
 		for i = 1, 10 do
-			local angle = center + countryRng:NextNumber(-17, 17)
-			local radius = 270 + (i % 4) * 17 + countryRng:NextNumber(-4, 4)
+			local angle = center + countryRng:NextNumber(-15, 15)
+			local radius = BACK_RADIUS + 28 + (i % 4) * 17 + countryRng:NextNumber(-4, 4)
 			local cf = CFrame.new(polar(angle, radius)) * CFrame.Angles(0, countryRng:NextNumber(0, math.pi * 2), 0)
 			if i % 3 == 0 then
 				FarmProps.Tree(country, cf, { Scale = countryRng:NextNumber(1.3, 1.8), Rng = countryRng })
@@ -1642,7 +1674,7 @@ do
 	hills.Parent = layoutFolder
 	for i = 0, 11 do
 		local diameter = 240 + (i * 37) % 90
-		local radius = (i % 2 == 0 and 610 or 690) + diameter * 0.15
+		local radius = (i % 2 == 0 and 670 or 750) + diameter * 0.15
 		local position = polar(i * 30 + 15, radius)
 		makePart({
 			Name = "Hill",

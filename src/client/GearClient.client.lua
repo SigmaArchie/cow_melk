@@ -461,7 +461,7 @@ local function groundPoint(position, isViewport)
 	local z = math.floor(localPoint.Z * 2 + 0.5) / 2
 	-- weit neben der Farm: keine Vorschau
 	local map = CowData.Map
-	if math.abs(x) > map.PlotWidth / 2 + 12 or math.abs(z) > map.PlotDepth / 2 + 12 then
+	if math.abs(x) > map.PlotWidth / 2 + 12 or z < map.PlotBackZ - 12 or z > map.PlotFrontZ + 12 then
 		return nil
 	end
 	return x, z
