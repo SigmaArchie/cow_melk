@@ -1,10 +1,11 @@
 -- ManureClient.client.lua
 -- Cow Farm 2.0, Schritt 1: alles, was man vom Mist SIEHT und HÖRT. Entschieden wird nichts hier,
 -- das macht der Server (Schnittstelle: ARBEIT.md "Schritt 1: Mist + Biogas").
---   * Einsammeln: Remotes.ManureCollected (amount, golden, position) -> Fladen fliegt zur Figur,
---     "plopp" und "+3 Mist" (golden: goldener Text, Funkeln)
+--   * Einsammeln: Remotes.ManureCollected (amount, golden, position, combo, bonus) -> Fladen fliegt zur
+--     Figur, "plopp" und EIN Text über der Figur, der mitzählt ("+12 Mist", golden: "+75 Goldmist!")
+--   * Mist-Kombo: "Kombo x7" wird größer und bunter, der Plopp höher; beim Bonus Funken und "+5 Bonus!"
 --   * Dreckige Kühe: Attribut "Dirty" (0-5) am Kuh-Modell (Tag "Cow") -> Fliegen + rotes "Dreckig -30 %"
---   * Biogasanlage: Attribute "Tank"/"TankMax" am Modell "BiogasPlant" -> Kuppel wird heller und "atmet"
+-- Die Biogasanlage zeigt BiogasClient, den Goldregen GoldRainClient.
 -- Gibt es den Server-Teil noch nicht, passiert einfach nichts (kein Fehler).
 
 local CollectionService = game:GetService("CollectionService")
@@ -14,16 +15,25 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CowData = require(Shared:WaitForChild("CowData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local BiogasModelBuilder = require(Shared:WaitForChild("BiogasModelBuilder"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
 
-local PLOPP_SOUND = "rbxassetid://9125703162" -- kurzes Platschen (ProSoundEffects), höher abgespielt
+local Config = CowData.Config
+local Settings = CowData.Manure
+local PLOPP_GAP = 0.06 -- Sekunden: der Magnet holt oft viele Fladen auf einmal, dann nicht jeder Plopp einzeln
+local MAX_BLOBS = 10 -- so viele Fladen fliegen höchstens gleichzeitig zur Figur
+local MERGE_TIME = 0.9 -- Sekunden: so lange zählt "+12 Mist" weiter, statt neu anzufangen
+local MANURE_TEXT = Color3.fromRGB(214, 170, 120)
 local DIRT_PER_PILE = 10 -- Prozent weniger Milch pro Fladen (nur für die Anzeige; rechnen tut der Server)
 
 local function playSound(soundId, speed, volume)
+	if soundId == "" then
+		return
+	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = soundId
 	sound.PlaybackSpeed = speed or 1
@@ -35,52 +45,166 @@ local function playSound(soundId, speed, volume)
 	end)
 end
 
--- Schwebender Text an einer Stelle, steigt auf und verblasst
-local function floatingText(position, text, color)
-	local anchor = Instance.new("Part")
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.CanTouch = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-	anchor.CFrame = CFrame.new(position + Vector3.new(0, 2.5, 0))
-	anchor.Parent = workspace
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(160, 40)
-	billboard.AlwaysOnTop = true
-	billboard.LightInfluence = 0
-	billboard.Parent = anchor
+------------------------------------------------------------------------
+-- Text über der Figur: drei feste Zeilen (Kombo, Mist, Bonus), die sich ändern statt sich zu stapeln
+------------------------------------------------------------------------
+local billboard = Instance.new("BillboardGui")
+billboard.Name = "ManureText"
+billboard.Size = UDim2.fromOffset(220, 112)
+billboard.StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0)
+billboard.AlwaysOnTop = true
+billboard.ClipsDescendants = false
+billboard.LightInfluence = 0
+billboard.ResetOnSpawn = false
+billboard.Enabled = false
+billboard.Parent = player:WaitForChild("PlayerGui")
+
+local function makeLine(name, y, height)
 	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.new(0.5, 0, 0, y)
+	label.Size = UDim2.new(1, 0, 0, height)
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Palette.Fonts.Heading
 	label.TextScaled = true
-	label.TextColor3 = color
-	label.Text = text
+	label.TextTransparency = 1
+	label.Text = ""
 	label.Parent = billboard
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Palette.Colors.Outline
 	stroke.Thickness = 2.5
+	stroke.Transparency = 1
 	stroke.Parent = label
-	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(anchor, info, { CFrame = anchor.CFrame + Vector3.new(0, 2.5, 0) }):Play()
-	TweenService:Create(label, info, { TextTransparency = 1 }):Play()
-	TweenService:Create(stroke, info, { Transparency = 1 }):Play()
-	task.delay(1, function()
-		anchor:Destroy()
+	local scale = Instance.new("UIScale")
+	scale.Parent = label
+	return { Label = label, Stroke = stroke, Scale = scale, Tweens = {}, Until = 0, Shown = false }
+end
+
+local comboLine = makeLine("Combo", 24, 34)
+local amountLine = makeLine("Amount", 62, 30)
+local bonusLine = makeLine("Bonus", 94, 28)
+local lines = { comboLine, amountLine, bonusLine }
+
+local function playTweens(line, info, goals)
+	for _, tween in ipairs(line.Tweens) do
+		tween:Cancel()
+	end
+	line.Tweens = {}
+	for object, goal in pairs(goals) do
+		local tween = TweenService:Create(object, info, goal)
+		table.insert(line.Tweens, tween)
+		tween:Play()
+	end
+end
+
+-- Zeile zeigen (mit kleinem "Plopp" auf die Größe size) und seconds lang stehen lassen
+local function showLine(line, text, color, size, seconds)
+	line.Until = os.clock() + seconds
+	line.Shown = true
+	line.Label.Text = text
+	line.Label.TextColor3 = color
+	line.Scale.Scale = size * 1.2
+	playTweens(line, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		[line.Scale] = { Scale = size },
+	})
+	line.Label.TextTransparency = 0
+	line.Stroke.Transparency = 0
+end
+
+local function hideLine(line)
+	line.Shown = false
+	local info = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	playTweens(line, info, {
+		[line.Label] = { TextTransparency = 1 },
+		[line.Stroke] = { Transparency = 1 },
+	})
+end
+
+-- Kombo-Farbe: alle ComboStep Fladen die nächste
+local COMBO_COLORS = {
+	Palette.Colors.Cream,
+	Palette.Colors.Gold,
+	Palette.Colors.Orange,
+	Palette.Colors.Red,
+	Palette.Colors.Pink,
+}
+
+local shownAmount, shownGolden, shownBonus, shownCombo = 0, false, 0, 0
+local renderQueued = false
+
+-- Alle Fladen, die zusammen ankommen, ergeben nur EINE Änderung am Text
+local function render()
+	renderQueued = false
+	local format = shownGolden and "+%d Goldmist!" or "+%d Mist"
+	local color = shownGolden and BiogasModelBuilder.Colors.Golden or MANURE_TEXT
+	showLine(amountLine, format:format(shownAmount), color, 1, MERGE_TIME)
+	if shownCombo >= 2 then
+		local colorIndex = math.min(math.floor(shownCombo / Settings.ComboStep) + 1, #COMBO_COLORS)
+		local size = math.min(0.75 + shownCombo * 0.025, 1.3)
+		showLine(comboLine, ("Kombo x%d"):format(shownCombo), COMBO_COLORS[colorIndex], size, Settings.ComboTime)
+	elseif comboLine.Shown then
+		hideLine(comboLine)
+	end
+	if shownBonus > 0 then
+		showLine(bonusLine, ("+%d Bonus!"):format(shownBonus), Palette.Colors.Green, 1, MERGE_TIME)
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		local now = os.clock()
+		for _, line in ipairs(lines) do
+			if line.Shown and now >= line.Until then
+				hideLine(line)
+			end
+		end
+		if not amountLine.Shown then
+			shownAmount, shownGolden = 0, false
+		end
+		if not bonusLine.Shown then
+			shownBonus = 0
+		end
+	end
+end)
+
+-- Funken und Klingeln beim Kombo-Bonus
+local function bonusBurst(root, combo)
+	playSound(Config.CoinSoundId, 1.2 + math.min(combo, 30) * 0.02, 0.5)
+	if not root then
+		return
+	end
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "ComboBurst"
+	attachment.Parent = root
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(Palette.Colors.Gold, Palette.Colors.Green)
+	emitter.LightEmission = 0.8
+	emitter.Size = NumberSequence.new(0.5, 0)
+	emitter.Lifetime = NumberRange.new(0.5, 0.9)
+	emitter.Speed = NumberRange.new(8, 14)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Drag = 3
+	emitter.Rate = 0
+	emitter.Parent = attachment
+	emitter:Emit(18)
+	task.delay(1.2, function()
+		attachment:Destroy()
 	end)
 end
 
 ------------------------------------------------------------------------
 -- Einsammeln: Fladen fliegt zur Figur
 ------------------------------------------------------------------------
-local function onCollected(amount, golden, position)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if typeof(position) ~= "Vector3" then
-		position = root and root.Position or Vector3.zero
+local blobCount = 0
+local lastPlopp = 0
+
+local function flyBlob(position, target, golden)
+	if blobCount >= MAX_BLOBS then
+		return
 	end
+	blobCount += 1
 	local blob = Instance.new("Part")
 	blob.Shape = Enum.PartType.Ball
 	blob.Size = Vector3.new(0.9, 0.9, 0.9)
@@ -92,22 +216,46 @@ local function onCollected(amount, golden, position)
 	blob.Material = golden and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	blob.CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0))
 	blob.Parent = workspace
-	local target = root and root.Position or position
 	local fly = TweenService:Create(blob, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 		CFrame = CFrame.new(target),
 		Size = Vector3.new(0.3, 0.3, 0.3),
 	})
 	fly.Completed:Connect(function()
+		blobCount -= 1
 		blob:Destroy()
 	end)
 	fly:Play()
+end
 
-	playSound(PLOPP_SOUND, golden and 1.1 or 1.6 + math.random() * 0.3, golden and 0.8 or 0.45)
-	local where = root and root.Position or position
-	if golden then
-		floatingText(where, ("+%d Goldmist!"):format(amount or 0), BiogasModelBuilder.Colors.Golden)
-	else
-		floatingText(where, ("+%d Mist"):format(amount or 0), Color3.fromRGB(214, 170, 120))
+local function onCollected(amount, golden, position, combo, bonus)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if typeof(position) ~= "Vector3" then
+		position = root and root.Position or Vector3.zero
+	end
+	combo = combo or 0
+	bonus = bonus or 0
+	flyBlob(position, root and root.Position or position, golden)
+
+	local now = os.clock()
+	if now - lastPlopp >= PLOPP_GAP then
+		lastPlopp = now
+		local pitch = (golden and 1.1 or 1.4) + math.min(combo, 25) * 0.04 + math.random() * 0.1
+		playSound(Config.MilkDoneSoundId, pitch, golden and 0.8 or 0.45)
+	end
+	if bonus > 0 then
+		bonusBurst(root, combo)
+	end
+
+	shownAmount += amount or 0
+	shownGolden = shownGolden or golden == true
+	shownBonus += bonus
+	shownCombo = combo
+	billboard.Adornee = root
+	billboard.Enabled = root ~= nil
+	if not renderQueued then
+		renderQueued = true
+		task.defer(render)
 	end
 end
 
@@ -143,14 +291,14 @@ local function flies(parent)
 end
 
 local function dirtLabel(parent)
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "DirtLabel"
-	billboard.Size = UDim2.fromOffset(150, 30)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
-	billboard.MaxDistance = 80
-	billboard.LightInfluence = 0
-	billboard.Enabled = false
-	billboard.Parent = parent
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "DirtLabel"
+	sign.Size = UDim2.fromOffset(150, 30)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
+	sign.MaxDistance = 80
+	sign.LightInfluence = 0
+	sign.Enabled = false
+	sign.Parent = parent
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"
 	label.BackgroundTransparency = 1
@@ -158,12 +306,12 @@ local function dirtLabel(parent)
 	label.Font = Palette.Fonts.Heading
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(255, 96, 80)
-	label.Parent = billboard
+	label.Parent = sign
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Palette.Colors.Outline
 	stroke.Thickness = 2.5
 	stroke.Parent = label
-	return billboard, label
+	return sign, label
 end
 
 local function watchCow(cow)
@@ -181,11 +329,11 @@ local function watchCow(cow)
 		return
 	end
 	local emitter = flies(body)
-	local billboard, label = dirtLabel(body)
+	local sign, label = dirtLabel(body)
 	local function update()
 		local dirty = math.clamp(cow:GetAttribute("Dirty") or 0, 0, 5)
 		emitter.Rate = dirty * 4
-		billboard.Enabled = dirty > 0
+		sign.Enabled = dirty > 0
 		label.Text = ("Dreckig −%d %%"):format(dirty * DIRT_PER_PILE)
 	end
 	cow:GetAttributeChangedSignal("Dirty"):Connect(update)
@@ -196,64 +344,3 @@ for _, cow in ipairs(CollectionService:GetTagged("Cow")) do
 	task.spawn(watchCow, cow)
 end
 CollectionService:GetInstanceAddedSignal("Cow"):Connect(watchCow)
-
-------------------------------------------------------------------------
--- Biogasanlage: Kuppel zeigt, wie viel Mist gerade verarbeitet wird
-------------------------------------------------------------------------
-local watchedPlants = {}
-
-local function watchPlant(plant)
-	if watchedPlants[plant] or not (plant:IsA("Model") and plant.Name == "BiogasPlant") then
-		return
-	end
-	local dome = plant:WaitForChild("Biogas_Kuppel", 5)
-	if not dome then
-		return
-	end
-	watchedPlants[plant] = true
-	local baseSize = dome.Size
-	local baseCFrame = dome.CFrame
-	local breathing = nil
-	local function update()
-		local tank = plant:GetAttribute("Tank") or 0
-		local tankMax = math.max(plant:GetAttribute("TankMax") or 100, 1)
-		local ratio = math.clamp(tank / tankMax, 0, 1)
-		TweenService:Create(dome, TweenInfo.new(0.4), {
-			Color = BiogasModelBuilder.Colors.Dome:Lerp(BiogasModelBuilder.Colors.DomeFull, ratio),
-		}):Play()
-		if tank > 0 and not breathing then
-			-- "atmet", solange Gas entsteht
-			breathing = TweenService:Create(
-				dome,
-				TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-				{
-					Size = baseSize * Vector3.new(1.02, 1.08, 1.02),
-					CFrame = baseCFrame + Vector3.new(0, baseSize.Y * 0.04, 0),
-				}
-			)
-			breathing:Play()
-		elseif tank <= 0 and breathing then
-			breathing:Cancel()
-			breathing = nil
-			dome.Size = baseSize
-			dome.CFrame = baseCFrame
-		end
-	end
-	plant:GetAttributeChangedSignal("Tank"):Connect(update)
-	plant:GetAttributeChangedSignal("TankMax"):Connect(update)
-	plant.Destroying:Connect(function()
-		watchedPlants[plant] = nil
-	end)
-	update()
-end
-
-for _, item in ipairs(workspace:GetDescendants()) do
-	if item.Name == "BiogasPlant" then
-		task.spawn(watchPlant, item)
-	end
-end
-workspace.DescendantAdded:Connect(function(item)
-	if item.Name == "BiogasPlant" then
-		task.spawn(watchPlant, item)
-	end
-end)

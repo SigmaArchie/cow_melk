@@ -6,9 +6,12 @@
 --     Attribute Amount, Golden, OwnerUserId, Cell = Feld auf der Weide).
 --   * Kuh dreckig: Attribut "Dirty" am Kuh-Modell = Fladen neben ihr (CowManager zieht beim Melken ab)
 --   * Einsammeln: alle 0,2 s Abstand Figur <-> Fladen (MagnetRadius), Mist in die Schubkarre,
---     Remotes.ManureCollected(amount, golden, position) für den Effekt
+--     Remotes.ManureCollected(amount, golden, position, combo, bonus) für den Effekt
+--   * Mist-Kombo: Fladen schnell hintereinander (ComboTime); jeder ComboStep-te gibt ComboBonus extra
+--   * Goldregen: GoldRainManager legt Fladen ohne Cell in denselben Ordner (machen keine Kuh dreckig)
 --   * Abladen: ProximityPrompt an "DepositPoint" der Biogasanlage (baut FarmBuilder), Schubkarre -> Tank
---   * Anlage: jede Sekunde ProcessRate Mist aus dem Tank -> Strom (Attribut Power am Spieler)
+--   * Anlage: jede Sekunde ProcessRate Mist aus dem Tank -> Strom (Attribut Power am Spieler);
+--     Attribute an der Anlage: Tank, TankMax, Rate (Mist pro Sekunde), TurboLevel (Anzeige: BiogasClient)
 -- Die Fladen werden nicht gespeichert (nach dem Beitreten fallen neue); Strom, Schubkarre und Tank schon.
 
 local CollectionService = game:GetService("CollectionService")
@@ -20,12 +23,14 @@ local CowData = require(Shared:WaitForChild("CowData"))
 local BiogasModelBuilder = require(Shared:WaitForChild("BiogasModelBuilder"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ManureService = require(script.Parent:WaitForChild("ManureService"))
+local UpgradeService = require(script.Parent:WaitForChild("UpgradeService"))
 
 local Settings = CowData.Manure
 local ManureCollected = DataService.GetRemote("ManureCollected", "RemoteEvent")
 
 local rng = Random.new()
--- [Player] = { Plot, Folder, Plant, NextDrop = { [CowId] = Zeit }, LastFullNote, LastPrompt, LastWarn }
+-- [Player] = { Plot, Folder, Plant, PlantLevel, NextDrop = { [CowId] = Zeit }, Combo, LastPile,
+--              LastFullNote, LastPrompt, LastWarn }
 local states = {}
 
 ------------------------------------------------------------------------
@@ -57,9 +62,19 @@ end
 
 local function syncPlant(state, data)
 	local plant = state.Plant
-	if plant and plant.Parent then
-		plant:SetAttribute("Tank", data.BiogasTank)
-		plant:SetAttribute("TankMax", ManureService.GetTankMax(data))
+	if not (plant and plant.Parent) then
+		return
+	end
+	local level = UpgradeService.GetLevel(data, "Turbo")
+	plant:SetAttribute("Tank", data.BiogasTank)
+	plant:SetAttribute("TankMax", ManureService.GetTankMax(data))
+	plant:SetAttribute("Rate", ManureService.GetProcessRate(data))
+	plant:SetAttribute("TurboLevel", level)
+	if state.PlantLevel ~= level then
+		state.PlantLevel = level
+		if BiogasModelBuilder.ApplyLevel then
+			BiogasModelBuilder.ApplyLevel(plant, level) -- Ausbau sichtbar machen
+		end
 	end
 end
 
@@ -175,11 +190,14 @@ local function collectTick(player, state)
 		return
 	end
 	local radius = ManureService.GetMagnetRadius(data)
-	local here = root.Position * Vector3.new(1, 0, 1)
+	local radiusSquared = radius * radius
+	local here = root.Position
+	local hereX, hereZ = here.X, here.Z
 	local changed = false
 	for _, pile in ipairs(state.Folder:GetChildren()) do
 		local part = pile.PrimaryPart
-		if part and (part.Position * Vector3.new(1, 0, 1) - here).Magnitude <= radius then
+		local position = part and part.Position
+		if position and (position.X - hereX) ^ 2 + (position.Z - hereZ) ^ 2 <= radiusSquared then
 			if ManureService.IsCartFull(data) then
 				if not state.LastFullNote or os.clock() - state.LastFullNote > 20 then
 					state.LastFullNote = os.clock()
@@ -192,7 +210,18 @@ local function collectTick(player, state)
 			local taken = ManureService.AddToCart(data, amount)
 			if taken > 0 then
 				changed = true
-				ManureCollected:FireClient(player, taken, golden, part.Position)
+				local combo, bonus = 0, 0
+				if taken >= amount then
+					-- nur ganze Fladen zählen für die Kombo; der Bonus passt nie über den Rand
+					local clock = os.clock()
+					local pause = state.LastPile and clock - state.LastPile
+					local extra
+					combo, extra = ManureService.NextCombo(state.Combo or 0, pause)
+					state.Combo = combo
+					state.LastPile = clock
+					bonus = ManureService.AddToCart(data, extra)
+				end
+				ManureCollected:FireClient(player, taken, golden, position, combo, bonus)
 				if taken >= amount then
 					pile:Destroy()
 				else

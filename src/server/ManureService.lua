@@ -96,6 +96,16 @@ function ManureService.AddToCart(data, amount)
 	return taken
 end
 
+-- Mist-Kombo: noch ein Fladen eingesammelt, "pause" Sekunden nach dem letzten (nil = der erste).
+-- Gibt (neue Kombo, Extra-Mist) zurück; Extra-Mist gibt es für jeden ComboStep-ten Fladen.
+function ManureService.NextCombo(combo, pause)
+	if not pause or pause > Settings.ComboTime then
+		combo = 0
+	end
+	combo += 1
+	return combo, combo % Settings.ComboStep == 0 and Settings.ComboBonus or 0
+end
+
 function ManureService.IsCartFull(data)
 	return data.CartManure >= ManureService.GetCartCapacity(data)
 end
