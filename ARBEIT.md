@@ -44,6 +44,13 @@ So reden Server (Maxi) und Client (Archie) miteinander. Ändert einer etwas dara
   verarbeitet wird) und `TankMax`; der Client lässt die Kuppel danach leuchten und füllen.
 - **Abladen:** ProximityPrompt (Server) → `CartManure` → `Tank`, die Anlage macht 1 Mist/s zu 1 ⚡ (`Power`).
 
+**Dazu mit dem Hof-Ausbau** (`feature/hof-ausbau`, Maxi):
+- `ManureCollected` schickt zusätzlich `combo` und `bonus`: `(amount, golden, position, combo, bonus)`.
+- Fladen: Attribut `Cell` (Feld der Weide); Goldregen-Fladen haben `Rain = true` und `DroppedAt`, kein `Cell`.
+- Anlage (`BiogasPlant`): zusätzlich `Rate` (Mist pro Sekunde) und `TurboLevel` (1–3); Effekte macht `BiogasClient`.
+- Workspace: `GoldRainAt` / `GoldRainUntil` (Server-Uhr), solange ein Goldregen angekündigt ist oder läuft.
+- Farm-Maße: `CowData.Map.PlotBackZ` / `PlotFrontZ`; der Farm-Ursprung ist nicht mehr die Mitte.
+
 ### Schritt 2: Hof-Upgrades + Mutations-Maschine – Schnittstelle
 
 Neue Remotes (Maxi trägt sie in `default.project.json` ein, Archies Fenster rufen sie auf):
