@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CowData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CowData"))
+local UpgradeService = require(script.Parent:WaitForChild("UpgradeService"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local DATASTORE_NAME = "CowFarm_PlayerData_v1"
@@ -348,6 +349,7 @@ function DataService.Sync(player)
 	data.Milk = liters
 	player:SetAttribute("Milk", liters)
 	player:SetAttribute("MilkValue", value)
+	player:SetAttribute("MilkCapacity", DataService.GetMilkCapacity(player)) -- Milchkanne (Hof-Upgrade)
 	player:SetAttribute("CowCount", cowCount)
 	player:SetAttribute("LoginStreak", data.LoginStreak.Streak)
 	player:SetAttribute("TutorialDone", data.TutorialDone == true)
@@ -385,6 +387,28 @@ function DataService.SpendCoins(player, amount)
 	data.Coins -= amount
 	DataService.Sync(player)
 	return true
+end
+
+------------------------------------------------------------------------
+-- Milchkanne: so viele Liter passen in alle Eimer zusammen (Hof-Upgrade "MilkCan").
+-- Ist noch Platz, passt der nächste Eimer immer ganz hinein (darf also etwas überlaufen); ist sie voll,
+-- kommt nichts mehr dazu. Alte Spielstände mit mehr Milch behalten alles.
+------------------------------------------------------------------------
+function DataService.GetMilkCapacity(player)
+	return UpgradeService.GetValue(profiles[player], "MilkCan")
+end
+
+-- Freier Platz in ganzen Litern (nie negativ)
+function DataService.GetMilkSpace(player)
+	local data = profiles[player]
+	if not data then
+		return 0
+	end
+	local liters = 0
+	for _, bucket in pairs(data.Buckets) do
+		liters += bucket.Liters
+	end
+	return math.max(0, math.floor(DataService.GetMilkCapacity(player) - liters))
 end
 
 ------------------------------------------------------------------------
@@ -450,7 +474,7 @@ function DataService.HasBucketSpace(player)
 end
 
 -- Neuer Eimer nach dem Melken. mutations = Liste aus CowData.RollMilkMutations, cow = Kuh (für Name/Art).
--- Kommt auf einen freien Hotbar-Platz, sonst ins Eimer-Lager. Prüft KEIN Limit (das macht startMilking).
+-- Kommt auf einen freien Hotbar-Platz, sonst ins Eimer-Lager. Prüft KEIN Limit (das macht CowManager).
 function DataService.AddBucket(player, liters, mutations, cow)
 	local data = profiles[player]
 	if not data or type(liters) ~= "number" or liters <= 0 then
@@ -475,11 +499,12 @@ function DataService.AddBucket(player, liters, mutations, cow)
 	return bucket
 end
 
--- Auto-Melker: alles kommt in EINEN Eimer, der immer voller wird (keine Mutationen)
+-- Auto-Melker: alles kommt in EINEN Eimer, der immer voller wird (keine Mutationen).
+-- Gibt die Liter zurück, die dazugekommen sind (0 = Milchkanne war schon voll).
 function DataService.AddAutoMilk(player, liters)
 	local data = profiles[player]
-	if not data or type(liters) ~= "number" or liters <= 0 then
-		return
+	if not data or type(liters) ~= "number" or liters <= 0 or DataService.GetMilkSpace(player) <= 0 then
+		return 0
 	end
 	local bucket = data.Buckets.auto
 	if not bucket then
@@ -498,6 +523,7 @@ function DataService.AddAutoMilk(player, liters)
 	data.TotalMilk += liters
 	DataService.Sync(player)
 	DataService.FireInventoryChanged(player)
+	return liters
 end
 
 -- Verkaufswert aller Eimer in Coins
@@ -548,6 +574,7 @@ end
 ------------------------------------------------------------------------
 -- Fügt eine Kuh hinzu (prüft KEIN Limit, das macht der Aufrufer).
 -- Neue Kühe kommen als Kalb und wachsen (CowData.Growth); options.Adult = true -> gleich ausgewachsen.
+-- options.GrowTime = eigene Wachstumszeit in Sekunden (sonst die Zeit der Art).
 -- options.Mutations = Kuh-Mutationen von Anfang an (z.B. von den Eltern geerbt)
 function DataService.AddCow(player, rarity, options)
 	local data = profiles[player]
@@ -570,7 +597,7 @@ function DataService.AddCow(player, rarity, options)
 	end
 	if not (options and options.Adult) then
 		cow.BornAt = os.time()
-		cow.GrowTime = CowData.GetGrowTime(rarity)
+		cow.GrowTime = options and options.GrowTime or CowData.GetGrowTime(rarity)
 	end
 	data.Cows[id] = cow
 

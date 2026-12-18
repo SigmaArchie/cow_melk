@@ -6,7 +6,7 @@
 --   * RollMutation(cowId) -> ok, Ergebnis | Meldung (der Server würfelt und zieht den Strom ab)
 --   * ConfirmMutation(cowId, keepNew) -> ok, Meldung (nur nach einem Ergebnis mit NeedsChoice)
 -- Offene Entscheidungen merkt sich nur der Server; neues Drehen oder Verlassen = die alte Mutation bleibt.
--- Das Aussehen der Kuh (cow.Mutation) macht CowManager.
+-- Das Aussehen der Kuh (cow.Mutation) macht CowManager, aber erst ab cow.MutationShowAt (Zeit).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -130,6 +130,7 @@ RollMutation.OnServerInvoke = function(player, cowId)
 	state.Info = nil
 	state.Pending = result.NeedsChoice and { CowId = cowId, Mutation = result.Mutation } or nil
 	if cow.Mutation ~= result.Previous then
+		cow.MutationShowAt = os.time() + math.ceil(ANNOUNCE_DELAY) -- so lange sieht die Kuh noch alt aus
 		DataService.FireInventoryChanged(player)
 	end
 	if result.Mutation then
@@ -160,6 +161,7 @@ ConfirmMutation.OnServerInvoke = function(player, cowId, keepNew)
 	local ok, message = MutationService.Confirm(cow, pending.Mutation, keepNew)
 	state.Info = nil
 	if cow.Mutation ~= previous then
+		cow.MutationShowAt = nil -- die Walze steht schon
 		DataService.FireInventoryChanged(player)
 	end
 	return ok, message
