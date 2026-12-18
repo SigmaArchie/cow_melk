@@ -8,7 +8,7 @@
 --   * Ablauf: nächste bereite Kuh suchen -> auf den Gassen zwischen den Feldern hinlaufen ->
 --     auf den Schemel setzen -> MilkTime Sekunden melken (Eimer füllt sich) -> Milch in den
 --     Auto-Melker-Eimer, Kuh bekommt ihre normale Pause -> kurz durchschnaufen -> nächste Kuh.
---     Keine Kuh bereit: zurück zum Warteplatz hinter dem Gatter.
+--     Keine Kuh bereit oder Milchkanne voll: zurück zum Warteplatz hinter dem Gatter.
 -- Attribute am Spieler (MenuUI): HasFarmer, FarmerPaused
 -- Attribute am Bauern-Modell (FarmerClient): State = "Walk" | "Sit" | "Stand", Path (Weg als Text,
 --   Welt-x/z), PathStart (Server-Zeit), Speed, GroundY, SitCFrame (Hüfte auf dem Schemel),
@@ -26,6 +26,7 @@ local FarmerModel = require(Shared:WaitForChild("FarmerModel"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local FarmerService = require(script.Parent:WaitForChild("FarmerService"))
+local ManureService = require(script.Parent:WaitForChild("ManureService"))
 local MilkBridge = require(script.Parent:WaitForChild("MilkBridge"))
 
 local Settings = CowData.Farmer
@@ -162,6 +163,11 @@ local function isBusy(player, cowId, bridge)
 	return spot ~= nil and spot.Cow:GetAttribute("BeingMilked") == true
 end
 
+-- Milchkanne voll: er melkt nicht, sonst hätten die Kühe Pause und die Milch wäre weg
+local function isCanFull(player)
+	return DataService.GetMilkSpace(player) <= 0
+end
+
 local function stillReady(player, cowId, slot, bridge)
 	local data = DataService.Get(player)
 	local cow = data and data.Cows[cowId]
@@ -169,6 +175,7 @@ local function stillReady(player, cowId, slot, bridge)
 		and cow.Slot == slot
 		and (cow.MilkReadyAt or 0) <= os.time()
 		and FarmerService.IsWorking(data, hasPass(player))
+		and not isCanFull(player)
 		and not isBusy(player, cowId, bridge)
 end
 
@@ -254,6 +261,10 @@ local function milkCow(player, worker, bridge, cow, path)
 			spot = current
 			claim(spot)
 		end
+		if isCanFull(player) then
+			finished = false -- der Spieler hat die Milchkanne inzwischen voll gemacht: Kuh bleibt bereit
+			break
+		end
 		spot.SetFill(i / steps)
 		setStatus(worker, ("🥛 Melkt %s  %d %%"):format(name, math.floor(i / steps * 100 + 0.5)), WORK_COLOR)
 	end
@@ -262,11 +273,13 @@ local function milkCow(player, worker, bridge, cow, path)
 	local real = data and data.Cows[cowId]
 	if finished and real then
 		local now = os.time()
-		local liters = FarmerService.GetMilk(real, now)
+		-- dreckige Kuh: auch beim Bauern weniger Milch
+		local dirtMultiplier = ManureService.GetDirtMultiplier(spot.Cow:GetAttribute("Dirty"))
+		local milk = math.floor(FarmerService.GetMilk(real, now) * dirtMultiplier + 0.5)
 		local info = CowData.Rarities[real.Rarity] or CowData.Rarities.Common
 		real.MilkReadyAt = now + info.MilkCooldown
+		local liters = DataService.AddAutoMilk(player, milk)
 		if liters > 0 then
-			DataService.AddAutoMilk(player, liters)
 			local farmer = FarmerService.Ensure(data)
 			farmer.Liters += liters
 			farmer.Milked += 1
@@ -326,6 +339,7 @@ local function runWorker(player, worker)
 	local function anyReady()
 		local data = DataService.Get(player)
 		return data ~= nil
+			and not isCanFull(player)
 			and FarmerService.IsWorking(data, hasPass(player))
 			and FarmerService.ChooseCow(data.Cows, worker.Pos, os.time(), busy, seatOf) ~= nil
 	end
@@ -340,6 +354,12 @@ local function runWorker(player, worker)
 			setStatus(worker, "☕ Macht Pause", PAUSE_COLOR)
 			goHome(player, worker, function()
 				return FarmerService.IsWorking(data, hasPass(player))
+			end)
+			task.wait(Settings.CheckInterval)
+		elseif isCanFull(player) then
+			setStatus(worker, "🥛 Milchkanne voll – bitte verkaufen!", PAUSE_COLOR)
+			goHome(player, worker, function()
+				return not isCanFull(player)
 			end)
 			task.wait(Settings.CheckInterval)
 		else

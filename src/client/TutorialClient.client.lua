@@ -5,11 +5,18 @@
 --   2. Pfeil zur Kuh                 (anklicken -> Melken)
 --   3. nach der ersten Milch: Pfeil zum VERKAUFEN-Knopf
 --   4. nach dem Verkauf: Pfeil zum Kuh-Shop -> zweite Kuh kaufen
---   5. Pfeil zum Zucht-Stall: Zucht und Kisten kennenlernen
+--   5. Pfeil zum nächsten Kuhfladen  (drüberlaufen -> Schubkarre); liegt noch keiner da: Pfeil zur Kuh
+--   6. Pfeil zur Biogasanlage        (Prompt "Abladen" -> Strom)
+--   7. Pfeil zum HUD-Knopf HOF       (Hof-Upgrades für Strom, Taste U)
+--   8. Pfeil zum Zucht-Stall: Zucht und Kisten kennenlernen
+-- Was der Spieler schon gemacht hat (z.B. beim zweiten Beitreten), wird übersprungen. Schritt 2 und 3
+-- warten auf den Spieler, alle anderen gehen nach einer Höchstzeit von selbst weiter.
 -- Danach (oder bei "Überspringen") meldet der Client Remotes.TutorialDone -> wird gespeichert.
--- Stil: Theme.lua. Das Tutorial braucht: ScreenGui "HUD" mit "SellButtonRef", ScreenGui "MenuUI"
--- mit dem Fenster "Window", den Part "Sign" im Eingang der eigenen Farm (Decor) und die Shop-Gebäude.
+-- Stil: Theme.lua. Das Tutorial braucht: ScreenGui "HUD" mit "SellButtonRef" und dem Knopf "HOF" (in
+-- "SideButtons"), ScreenGui "UpgradeUI" mit dem Fenster "UpgradeWindow", den Part "Sign" im Eingang der
+-- eigenen Farm (Decor), dort auch "BiogasPlant" mit "DepositPoint", und die Shop-Gebäude.
 
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,12 +25,13 @@ local RunService = game:GetService("RunService")
 local CowData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CowData"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local UIBus = require(script.Parent:WaitForChild("UIBus"))
 
 local Colors = Theme.Colors
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local TOTAL_STEPS = 5
+local TOTAL_STEPS = 8
 
 ------------------------------------------------------------------------
 -- Nur für neue Spieler
@@ -74,19 +82,53 @@ local function plotSignPosition(plot)
 	return sign and sign.Position or nil
 end
 
-local function myFirstCowPosition(plot)
+-- Über der größten eigenen Kuh (die melkt man zuerst, und nur ausgewachsene Kühe machen Mist)
+local function myCowPosition(plot)
 	local cows = plot and plot:FindFirstChild("Cows")
 	if not cows then
 		return nil
 	end
+	local best, bestScale = nil, 0
 	for _, spot in ipairs(cows:GetChildren()) do
 		local cow = spot:FindFirstChild("Cow")
 		local torso = cow and cow:FindFirstChild("Torso")
-		if torso then
-			return torso.Position + Vector3.new(0, 5, 0)
+		local scale = cow and cow:GetAttribute("GrowthScale") or 1
+		if torso and scale > bestScale then
+			best, bestScale = torso.Position + Vector3.new(0, 5, 0), scale
 		end
 	end
-	return nil
+	return best
+end
+
+-- Über dem nächsten eigenen Kuhfladen (nil = gerade liegt keiner da)
+local function nearestManurePosition(plot)
+	local folder = plot and plot:FindFirstChild("Manure")
+	if not folder then
+		return nil
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local best, bestDistance = nil, math.huge
+	for _, pile in ipairs(folder:GetChildren()) do
+		local part = CollectionService:HasTag(pile, "Manure") and pile:FindFirstChildWhichIsA("BasePart")
+		if part then
+			local distance = root and (part.Position - root.Position).Magnitude or 0
+			if distance < bestDistance then
+				best, bestDistance = part.Position + Vector3.new(0, 2, 0), distance
+			end
+		end
+	end
+	return best
+end
+
+local function myBiogasPlant(plot)
+	return plot and plot:FindFirstChild("BiogasPlant", true)
+end
+
+local function depositPosition(plot)
+	local plant = myBiogasPlant(plot)
+	local deposit = plant and plant:FindFirstChild("DepositPoint")
+	return deposit and deposit.Position + Vector3.new(0, 4, 0) or nil
 end
 
 -- Position über einem Shop-Gebäude (alle Shops stehen am Marktplatz: Folder "Hub")
@@ -189,13 +231,34 @@ local skipButton = Theme.secondaryButton(gui, {
 skipButton.Parent.Visible = false
 
 ------------------------------------------------------------------------
+-- Knöpfe im HUD finden (nil, solange es sie nicht gibt)
+------------------------------------------------------------------------
+local function sellButton()
+	local hud = playerGui:FindFirstChild("HUD")
+	local ref = hud and hud:FindFirstChild("SellButtonRef")
+	return ref and ref.Value
+end
+
+local function hofButton()
+	local hud = playerGui:FindFirstChild("HUD")
+	local side = hud and hud:FindFirstChild("SideButtons")
+	return side and side:FindFirstChild("HOF")
+end
+
+------------------------------------------------------------------------
 -- Pfeil-Steuerung
 ------------------------------------------------------------------------
-local target = nil -- { Kind = "World", Get = function() -> Vector3 } oder { Kind = "Gui", Get = function() -> GuiObject }
+-- { Kind = "World", Get = function() -> Vector3 } oder
+-- { Kind = "Gui", Get = function() -> GuiObject, FromRight = true: Pfeil rechts neben dem Knopf statt darüber }
+local target = nil
+local finished = false -- Tutorial fertig oder übersprungen
 local hideArrow = false -- z.B. während des Melkens
 local bob = 0
 
 local function setStep(text, newTarget, stepNumber)
+	if finished then
+		return -- übersprungen: die GUI gibt es nicht mehr
+	end
 	bannerText.Text = text
 	bannerStep.Text = stepNumber and ("SCHRITT %d VON %d"):format(stepNumber, TOTAL_STEPS) or ""
 	bannerStep.Visible = stepNumber ~= nil
@@ -205,10 +268,11 @@ local function setStep(text, newTarget, stepNumber)
 	target = newTarget
 end
 
-RunService.RenderStepped:Connect(function(deltaTime)
+local arrowConnection = RunService.RenderStepped:Connect(function(deltaTime)
 	bob += deltaTime * 6
 	local camera = workspace.CurrentCamera
-	if not target or hideArrow or not camera then
+	-- offenes Fenster: der Pfeil würde quer darüber liegen
+	if not target or hideArrow or not camera or Theme.isAnyWindowOpen() then
 		arrow.Visible = false
 		return
 	end
@@ -225,6 +289,14 @@ RunService.RenderStepped:Connect(function(deltaTime)
 		-- Pfeil über dem Knopf (Inset beachten, weil diese GUI IgnoreGuiInset nutzt)
 		local inset = GuiService:GetGuiInset()
 		local center = element.AbsolutePosition + element.AbsoluteSize / 2 + inset
+		if target.FromRight then
+			-- rechts daneben, zeigt nach links und hüpft
+			local right = center.X + element.AbsoluteSize.X / 2
+			arrow.Visible = true
+			arrow.Rotation = 90
+			arrow.Position = UDim2.fromOffset(right + 55 + math.sin(bob) * 10, center.Y)
+			return
+		end
 		screenPos = Vector2.new(center.X, center.Y - element.AbsoluteSize.Y / 2 - 50)
 		onScreen, behind = true, false
 	else
@@ -358,7 +430,7 @@ local function showWelcome()
 		TextSize = 16,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "Melken  ›  Verkaufen  ›  Zweite Kuh kaufen  ›  Zucht & Kisten",
+		Text = "Melken › Verkaufen › Zweite Kuh › Mist sammeln › Strom › Upgrades › Zucht & Kisten",
 	})
 	cardText(
 		"Der goldene Pfeil zeigt dir jeden Schritt. Unten links kannst du das Tutorial überspringen.",
@@ -427,14 +499,13 @@ end
 ------------------------------------------------------------------------
 -- Ablauf
 ------------------------------------------------------------------------
-local finished = false
-
 local function finish()
 	if finished then
 		return
 	end
 	finished = true
 	target = nil
+	arrowConnection:Disconnect()
 	Remotes.TutorialDone:FireServer()
 	gui:Destroy()
 end
@@ -442,17 +513,57 @@ end
 skipButton.Activated:Connect(finish)
 
 -- Ereignisse, auf die die Schritte warten
-local milkingStarted, firstMilk = false, false
+local isMilking, firstMilk = false, false
 Remotes.MilkingStarted.OnClientEvent:Connect(function()
-	milkingStarted = true
+	isMilking = true
 	hideArrow = true
 end)
 Remotes.MilkingEnded.OnClientEvent:Connect(function(_, milk)
-	hideArrow = false
 	if (milk or 0) > 0 then
 		firstMilk = true
 	end
+	isMilking = false
+	hideArrow = false
 end)
+
+-- Verkauft = nach dem ersten Melken wird die Milch weniger. (Nicht an den Coins prüfen: wer vorher
+-- seine Start-Coins ausgibt, hätte sonst nie "mehr als vorher".)
+local milkSold, earned = false, 0
+local lastMilk = player:GetAttribute("Milk") or 0
+local lastValue = player:GetAttribute("MilkValue") or 0
+player:GetAttributeChangedSignal("Milk"):Connect(function()
+	local milk = player:GetAttribute("Milk") or 0
+	if firstMilk and milk < lastMilk then
+		milkSold = true
+	end
+	lastMilk = milk
+end)
+player:GetAttributeChangedSignal("MilkValue"):Connect(function()
+	local value = player:GetAttribute("MilkValue") or 0
+	if value < lastValue then
+		earned = lastValue - value
+	end
+	lastValue = value
+end)
+
+-- Abgeladen = Schubkarre wird leerer (das passiert nur an der Biogasanlage)
+local cartEmptied = false
+local lastCart = player:GetAttribute("CartManure") or 0
+player:GetAttributeChangedSignal("CartManure"):Connect(function()
+	local cart = player:GetAttribute("CartManure") or 0
+	if cart < lastCart then
+		cartEmptied = true
+	end
+	lastCart = cart
+end)
+
+-- Zucht-Stall oder Kisten geöffnet (am Gebäude oder über die Karte)
+local lastPage = nil
+local function onPage(page)
+	lastPage = page
+end
+Remotes.OpenShop.OnClientEvent:Connect(onPage)
+UIBus.OpenPage.Event:Connect(onPage)
 
 local function waitUntil(condition, timeout)
 	local start = os.clock()
@@ -465,14 +576,54 @@ local function waitUntil(condition, timeout)
 	return not finished
 end
 
-local function menuWindowVisible()
-	local menu = playerGui:FindFirstChild("MenuUI")
-	local window = menu and menu:FindFirstChild("Window")
+local function upgradeWindowOpen()
+	local upgradeGui = playerGui:FindFirstChild("UpgradeUI")
+	local window = upgradeGui and upgradeGui:FindFirstChild("UpgradeWindow")
 	return window ~= nil and window.Visible
+end
+
+-- Ist Mist in der Anlage angekommen? (Tank oder Strom da; fehlt die Anlage, reicht die Schubkarre)
+local function manureDelivered(plot)
+	if not cartEmptied then
+		return false
+	end
+	local plant = myBiogasPlant(plot)
+	local tank = plant and plant:GetAttribute("Tank")
+	return tank == nil or tank > 0 or (player:GetAttribute("Power") or 0) > 0
+end
+
+-- Schritt 5: auf den ersten Mist in der Schubkarre warten. Der Text wechselt, sobald ein Fladen liegt.
+local function collectManureStep(getPlot)
+	local shownPile = nil -- nil = noch kein Text, sonst: lag beim letzten Text ein Fladen da?
+	waitUntil(function()
+		if cartEmptied or (player:GetAttribute("CartManure") or 0) > 0 then
+			return true
+		end
+		local hasPile = nearestManurePosition(getPlot()) ~= nil
+		if hasPile ~= shownPile then
+			shownPile = hasPile
+			setStep(
+				hasPile and "Lauf über den Kuhfladen! Der Mist kommt in deine Schubkarre."
+					or "Große Kühe machen Mist – und Mist wird zu Strom! Warte kurz bei deiner Kuh.",
+				{
+					Kind = "World",
+					Get = function()
+						local myPlot = getPlot()
+						return nearestManurePosition(myPlot) or myCowPosition(myPlot)
+					end,
+				},
+				5
+			)
+		end
+		return false
+	end, 180)
 end
 
 task.spawn(function()
 	local plot = waitForPlot(15)
+	local function getPlot()
+		return plot or findMyPlot()
+	end
 	-- kurz warten, bis der Charakter auf der Farm steht
 	local character = player.Character or player.CharacterAdded:Wait()
 	character:WaitForChild("HumanoidRootPart", 10)
@@ -489,84 +640,113 @@ task.spawn(function()
 	setStep("Das ist DEINE Farm. Dort steht schon deine Gratis-Kuh!", {
 		Kind = "World",
 		Get = function()
-			return plotSignPosition(plot or findMyPlot())
+			return plotSignPosition(getPlot())
 		end,
 	}, 1)
 	waitUntil(function()
 		return false
 	end, 3)
 
-	-- Schritt 2: Kuh melken
-	setStep("Klicke deine Kuh an und wähle „Melken“ (oder drück E neben der Kuh). Wechsle ◄ ► ab (Q / E)!", {
-		Kind = "World",
-		Get = function()
-			return myFirstCowPosition(plot or findMyPlot())
-		end,
-	}, 2)
-	if not waitUntil(function()
-		return milkingStarted
-	end) then
-		return
-	end
-	banner.Visible = false
-
-	-- Schritt 3: erste Milch -> verkaufen
-	if not waitUntil(function()
-		return firstMilk or (player:GetAttribute("Milk") or 0) > 0
-	end) then
-		return
-	end
-	local coinsBefore = player:GetAttribute("Coins") or 0
-	setStep("Erste Milch gesammelt! Drück VERKAUFEN, um Coins zu bekommen.", {
-		Kind = "Gui",
-		Get = function()
-			local hud = playerGui:FindFirstChild("HUD")
-			local ref = hud and hud:FindFirstChild("SellButtonRef")
-			return ref and ref.Value
-		end,
-	}, 3)
-	if
-		not waitUntil(function()
-			return (player:GetAttribute("Coins") or 0) > coinsBefore and (player:GetAttribute("Milk") or 0) == 0
-		end)
-	then
-		return
-	end
-
-	-- Schritt 4: zweite Kuh kaufen
-	local earned = (player:GetAttribute("Coins") or 0) - coinsBefore
-	local cowsBefore = player:GetAttribute("CowCount") or 1
-	local price = CowData.Rarities.Common.ShopPrice
-	setStep(
-		("+%s Coins! Geh zum Kuh-Shop und kauf deine zweite Kuh (%s Coins)."):format(
-			CowData.FormatNumber(earned),
-			CowData.FormatNumber(price)
-		),
-		{
-			Kind = "World",
-			Get = function()
-				return shopPosition("CowShop")
-			end,
-		},
-		4
-	)
-	waitUntil(function()
-		return (player:GetAttribute("CowCount") or 0) > cowsBefore
-	end, 240)
-
-	-- Schritt 5: Zucht und Kisten kennenlernen
-	if not finished then
+	-- Schritt 2: Kuh melken (abgebrochen ohne Milch -> Hinweis nochmal zeigen)
+	while not firstMilk do
 		setStep(
-			"Im Zucht-Stall kreuzt du zwei Kühe zu einem Kalb. Seltene Kühe gibt es in den Kisten am Marktplatz (Taste M = Karte).",
+			"Klicke deine Kuh an und wähle „Melken“ (oder drück E neben der Kuh). Wechsle ◄ ► ab (Q / E)!",
 			{
 				Kind = "World",
 				Get = function()
-					return shopPosition("BreedingBarn")
+					return myCowPosition(getPlot())
 				end,
 			},
-			5
+			2
 		)
-		waitUntil(menuWindowVisible, 60)
+		if not waitUntil(function()
+			return isMilking or firstMilk
+		end) then
+			return
+		end
+		banner.Visible = false
+		if not waitUntil(function()
+			return not isMilking
+		end) then
+			return
+		end
+	end
+
+	-- Schritt 3: erste Milch -> verkaufen
+	setStep("Erste Milch gesammelt! Drück VERKAUFEN, um Coins zu bekommen.", {
+		Kind = "Gui",
+		Get = sellButton,
+	}, 3)
+	if not waitUntil(function()
+		return milkSold
+	end) then
+		return
+	end
+
+	-- Schritt 4: zweite Kuh kaufen (wer schon zwei hat, ist hier fertig)
+	local function hasSecondCow()
+		return (player:GetAttribute("CowCount") or 0) >= 2
+	end
+	if not hasSecondCow() then
+		setStep(
+			("+%s Coins! Geh zum Kuh-Shop und kauf deine zweite Kuh (%s Coins)."):format(
+				CowData.FormatNumber(earned),
+				CowData.FormatNumber(CowData.Rarities.Common.ShopPrice)
+			),
+			{
+				Kind = "World",
+				Get = function()
+					return shopPosition("CowShop")
+				end,
+			},
+			4
+		)
+		waitUntil(hasSecondCow, 240)
+	end
+
+	-- Schritt 5: Mist einsammeln
+	collectManureStep(getPlot)
+
+	-- Schritt 6: Mist abladen (ohne Mist in der Karre gibt es nichts abzuladen)
+	if not finished and not cartEmptied and (player:GetAttribute("CartManure") or 0) > 0 then
+		setStep("Bring den Mist zur Biogasanlage und drück „Abladen“ (Taste E).", {
+			Kind = "World",
+			Get = function()
+				return depositPosition(getPlot())
+			end,
+		}, 6)
+		waitUntil(function()
+			return manureDelivered(getPlot())
+		end, 180)
+	end
+
+	-- Schritt 7: Strom und Hof-Upgrades
+	if not finished then
+		setStep("Die Anlage macht aus Mist Strom ⚡! Drück HOF (Taste U): Dort gibt es Upgrades für Strom.", {
+			Kind = "Gui",
+			Get = hofButton,
+			FromRight = true,
+		}, 7)
+		if waitUntil(upgradeWindowOpen, 60) then
+			setStep("Sammle Mist für dein erstes Upgrade! Strom brauchst du auch für die Mutations-Maschine.", nil, 7)
+			waitUntil(function()
+				return not upgradeWindowOpen()
+			end, 45)
+		end
+	end
+
+	-- Schritt 8: Zucht und Kisten kennenlernen
+	if not finished then
+		lastPage = nil
+		setStep("Im Zucht-Stall machst du aus zwei Kühen ein Kalb. Seltene Kühe gibt es in den Kisten (M = Karte).", {
+			Kind = "World",
+			Get = function()
+				return shopPosition("BreedingBarn")
+			end,
+		}, 8)
+		waitUntil(function()
+			return lastPage == "Breeding" or lastPage == "Crates"
+		end, 60)
 	end
 
 	if not finished then

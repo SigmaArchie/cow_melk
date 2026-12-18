@@ -12,6 +12,7 @@ local CowData = {}
 CowData.Config = {
 	StartCoins = 100,
 	StarterCow = "Common", -- jeder neue Spieler bekommt eine Gratis-Kuh
+	StarterGrowTime = 60, -- Sekunden: die Gratis-Kuh wächst schnell, damit es bald Mist und volle Milch gibt
 
 	MilkSellPrice = 2, -- Coins pro Liter Milch
 	UseImportedCowModel = true, -- false = immer die Ersatz-Kuh aus Parts (z.B. wenn das Blender-Modell Probleme macht)
@@ -73,6 +74,130 @@ CowData.Farmer = {
 	SeatOffsetX = -3.7, -- Schemel relativ zum Kuh-Platz (nur zum Planen, sonst zählt der echte Schemel)
 	SeatOffsetZ = 1,
 }
+
+------------------------------------------------------------------------
+-- Cow Farm 2.0, Schritt 1: Mist + Biogas (Regeln: ManureService, Server: ManureManager,
+-- Effekte: ManureClient, Modelle: BiogasModelBuilder). Schnittstelle: ARBEIT.md "Schritt 1".
+-- Ausgewachsene Kühe lassen Fladen fallen, der Spieler sammelt sie im Vorbeigehen in die Schubkarre,
+-- lädt sie an der Biogasanlage ab, und die macht daraus Strom ⚡. Liegender Mist macht Kühe dreckig.
+------------------------------------------------------------------------
+CowData.Manure = {
+	DropInterval = 30, -- Sekunden: so oft lässt jede ausgewachsene Kuh einen Fladen fallen
+	MaxPerCow = 5, -- höchstens so viele Fladen liegen neben einer Kuh (dann kommt keiner mehr)
+	AmountByTier = { 3, 4, 6, 8, 11, 15, 20, 26 }, -- Mist pro Fladen nach Stufe der Art (Holstein = 3)
+	GoldenChance = 0.01, -- 1 % der Fladen sind golden ...
+	GoldenMultiplier = 25, -- ... und geben 25-mal so viel Mist
+	DropDistance = 6.5, -- Fladen landen höchstens so weit von der Kuh-Mitte weg (bleibt im eigenen Feld)
+	DirtPerPile = 0.1, -- jeder Fladen neben einer Kuh: 10 % weniger Milch ...
+	MaxDirt = 0.5, -- ... aber höchstens 50 %
+	CollectInterval = 0.2, -- Sekunden: so oft prüft der Server, ob der Spieler nah genug an einem Fladen ist
+	StartCartCapacity = 25, -- so viel Mist passt am Anfang in die Schubkarre
+	StartMagnetRadius = 4, -- Studs: so nah muss man am Anfang an einen Fladen heran
+	TankMax = 100, -- so viel Mist passt in die Biogasanlage
+	ProcessRate = 1, -- Mist pro Sekunde, den die Anlage verarbeitet
+	PowerPerManure = 1, -- Strom ⚡ pro verarbeitetem Mist
+	-- Lage der Biogasanlage auf dem Hof (lokale Plot-Koordinaten, siehe FarmBuilder): links vom Hofplatz,
+	-- Trichter (Vorderseite) zeigt zur Hof-Mitte (+X)
+	PlantX = -17,
+	PlantZ = 45,
+	PlantYaw = -90,
+}
+
+------------------------------------------------------------------------
+-- Cow Farm 2.0, Schritt 2: Hof-Upgrades für Strom ⚡ (Regeln: UpgradeService, Server: UpgradeManager,
+-- Fenster: UpgradeClient). Stufe 1 hat jeder von Anfang an; Cost = Strom für diese Stufe.
+-- Format = Anzeige des Werts im Fenster. Hier stehen nur Upgrades, die auch wirklich etwas tun
+-- (Stall, Mist-Roboter, Melkmaschine und Gastank kommen mit Schritt 3 und 4 dazu).
+------------------------------------------------------------------------
+CowData.UpgradeOrder = { "Cart", "Magnet", "Milking", "MilkCan", "Turbo" }
+
+CowData.Upgrades = {
+	Cart = {
+		Name = "Größere Schubkarre",
+		Description = "Fasst mehr Mist",
+		Format = "%s Mist",
+		Levels = {
+			{ Value = 25 },
+			{ Value = 50, Cost = 50 },
+			{ Value = 100, Cost = 180 },
+			{ Value = 200, Cost = 600 },
+			{ Value = 400, Cost = 1800 },
+		},
+	},
+	Magnet = {
+		Name = "Starker Magnet",
+		Description = "Zieht Mist aus weiterem Umkreis an",
+		Format = "%s Studs",
+		Levels = { { Value = 4 }, { Value = 8, Cost = 120 }, { Value = 14, Cost = 700 } },
+	},
+	Milking = {
+		Name = "Melk-Profi",
+		Description = "Weniger Züge, gleich viel Milch",
+		Format = "%s Züge",
+		Levels = { { Value = 10 }, { Value = 8, Cost = 200 }, { Value = 6, Cost = 900 } },
+	},
+	MilkCan = {
+		Name = "Größere Milchkanne",
+		Description = "Mehr Milch bis zum Verkaufen",
+		Format = "%s L",
+		Levels = {
+			{ Value = 200 },
+			{ Value = 1000, Cost = 100 },
+			{ Value = 5000, Cost = 500 },
+			{ Value = 25000, Cost = 2000 },
+		},
+	},
+	Turbo = {
+		Name = "Biogas-Turbo",
+		Description = "Anlage macht schneller Strom",
+		Format = "%s Mist/s",
+		Levels = { { Value = 1 }, { Value = 3, Cost = 300 }, { Value = 8, Cost = 1500 } },
+	},
+}
+
+------------------------------------------------------------------------
+-- Cow Farm 2.0, Schritt 2: Mutations-Maschine (Regeln: MutationService, Server: MutationManager,
+-- Fenster: UpgradeClient, Modell: MutationMachineBuilder). Feste Chancen, unabhängig vom Wetter.
+-- Nicht verwechseln mit CowMutations (Wetter): hier hat jede Kuh höchstens EINE (cow.Mutation).
+-- Chance = Prozent (Rest = Niete), Milk / Manure = Faktor, Rank = was besser ist.
+------------------------------------------------------------------------
+CowData.MachineMutationOrder = { "Gross", "Golden", "Duenger", "Regenbogen", "Blitz" }
+
+CowData.MachineMutations = {
+	Gross = { Name = "Groß", Chance = 25, Effect = "x1,5 Milch", Milk = 1.5, Manure = 1, Rank = 1 },
+	Golden = { Name = "Golden", Chance = 15, Effect = "x2 Milch", Milk = 2, Manure = 1, Rank = 2 },
+	Duenger = { Name = "Dünger-Kuh", Chance = 7, Effect = "doppelter Mist", Milk = 1, Manure = 2, Rank = 3 },
+	Regenbogen = { Name = "Regenbogen", Chance = 2.5, Effect = "x3 Milch", Milk = 3, Manure = 1, Rank = 4 },
+	Blitz = { Name = "Blitz", Chance = 0.5, Effect = "x5 Milch + doppelter Mist", Milk = 5, Manure = 2, Rank = 5 },
+}
+
+-- Farbe je Mutation (Schild über der Kuh); gleiche Farben wie im Fenster
+CowData.MachineMutations.Gross.Color = Color3.fromRGB(120, 200, 120)
+CowData.MachineMutations.Golden.Color = Color3.fromRGB(255, 198, 40)
+CowData.MachineMutations.Duenger.Color = Color3.fromRGB(150, 190, 70)
+CowData.MachineMutations.Regenbogen.Color = Color3.fromRGB(236, 104, 160)
+CowData.MachineMutations.Blitz.Color = Color3.fromRGB(120, 200, 255)
+
+CowData.MutationMachine = {
+	PityMax = 5, -- nach so vielen Nieten hintereinander kommt sicher eine Mutation
+	CostByTier = { 200, 300, 500, 900, 1500, 2400, 3600, 5000 }, -- Strom pro Dreh nach Stufe der Art
+	-- Lage auf dem Hof (lokale Plot-Koordinaten): vor dem Weide-Zaun neben der Biogasanlage,
+	-- Vorderseite zeigt zur Hof-Mitte (+X)
+	X = -9,
+	Z = 37,
+	Yaw = -90,
+}
+
+-- Faktoren der Maschinen-Mutation einer Kuh (ohne oder mit unbekannter Mutation: 1)
+function CowData.GetMachineMilkFactor(cow)
+	local info = cow and cow.Mutation and CowData.MachineMutations[cow.Mutation]
+	return info and info.Milk or 1
+end
+
+function CowData.GetMachineManureFactor(cow)
+	local info = cow and cow.Mutation and CowData.MachineMutations[cow.Mutation]
+	return info and info.Manure or 1
+end
 
 ------------------------------------------------------------------------
 -- Karte (wird von MapBuilder, CowManager, OverviewClient und WorldAnimator benutzt)
@@ -1094,7 +1219,7 @@ end
 function CowData.GetMilkPerPull(cow, now)
 	local info = CowData.Rarities[cow.Rarity] or CowData.Rarities.Common
 	local _, _, stage = CowData.GetGrowth(cow, now)
-	return info.MilkPerPull * stage.Milk
+	return info.MilkPerPull * stage.Milk * CowData.GetMachineMilkFactor(cow)
 end
 
 -- 0.5 -> "0,5", 12 -> "12", 1234 -> "1.234" (für Milch pro Zug bei Kälbern)

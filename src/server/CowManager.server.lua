@@ -36,6 +36,8 @@ local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local FarmBuilder = require(script.Parent:WaitForChild("FarmBuilder"))
 local GearService = require(script.Parent:WaitForChild("GearService"))
 local MilkBridge = require(script.Parent:WaitForChild("MilkBridge"))
+local ManureService = require(script.Parent:WaitForChild("ManureService"))
+local UpgradeService = require(script.Parent:WaitForChild("UpgradeService"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local Config = CowData.Config
@@ -287,11 +289,11 @@ local function buildSellStand(player, parent, base)
 		local milk = player:GetAttribute("Milk") or 0
 		prompt.ObjectText = ("Milch-Stand · %s Milch = %s Coins"):format(
 			CowData.FormatNumber(milk),
-			CowData.FormatNumber(math.floor(milk * Config.MilkSellPrice))
+			CowData.FormatNumber(player:GetAttribute("MilkValue") or 0)
 		)
 	end
 	updatePrompt()
-	local connection = player:GetAttributeChangedSignal("Milk"):Connect(updatePrompt)
+	local connection = player:GetAttributeChangedSignal("MilkValue"):Connect(updatePrompt)
 	stand.Destroying:Connect(function()
 		connection:Disconnect()
 	end)
@@ -400,8 +402,19 @@ local function createInfoBillboard(cow, torso, stage)
 	local grown = not stage or stage.Scale >= 1
 
 	-- kleines Namensschild über dem Kopf (Marineblau, dünner Rahmen in der Seltenheitsfarbe)
-	local mutations = cow.Mutations or {}
-	local hasMutations = #mutations > 0
+	-- Mutationen, jede in ihrer Farbe: zuerst die aus der Maschine ("✨ Golden"), dann die vom Wetter
+	local parts = {}
+	local function addPart(caption, color)
+		table.insert(parts, ('<font color="#%s">%s</font>'):format(color:ToHex(), caption))
+	end
+	local machineMutation = cow.Mutation and CowData.MachineMutations[cow.Mutation]
+	if machineMutation then
+		addPart("✨ " .. machineMutation.Name, machineMutation.Color)
+	end
+	for _, id in ipairs(cow.Mutations or {}) do
+		addPart(CowData.CowMutations[id].DisplayName, CowData.CowMutations[id].Color)
+	end
+	local hasMutations = #parts > 0
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Info"
@@ -449,13 +462,8 @@ local function createInfoBillboard(cow, torso, stage)
 		return label("Status", "", 0.7, 0.24, Palette.Fonts.Body, Palette.Colors.SubText)
 	end
 
-	-- mit Kuh-Mutationen: eigene Zeile, jede in ihrer Farbe ("Nass · Gefroren")
+	-- mit Mutationen: eigene Zeile ("✨ Golden · Nass · Gefroren")
 	label("NameLabel", cow.Name, 0.04, 0.3, Palette.Fonts.Heading, Palette.Colors.Cream)
-	local parts = {}
-	for _, id in ipairs(mutations) do
-		local mutation = CowData.CowMutations[id]
-		table.insert(parts, ('<font color="#%s">%s</font>'):format(mutation.Color:ToHex(), mutation.DisplayName))
-	end
 	local mutationLabel = label("MutationLabel", table.concat(parts, " · "), 0.35, 0.18, Palette.Fonts.Body, accent)
 	mutationLabel.RichText = true
 	label("RarityLabel", typeText, 0.55, 0.17, Palette.Fonts.Body, accent)
@@ -518,7 +526,7 @@ end
 ------------------------------------------------------------------------
 -- Melk-Minispiel (Server-Seite, entscheidet über alles)
 ------------------------------------------------------------------------
--- sessions[player] = { CowId, Spot, Humanoid, Pulls, Actions, Needed, MilkPerPull,
+-- sessions[player] = { CowId, Spot, Humanoid, Pulls, Actions, Needed, FullMilk,
 --                      LastSide, StartedAt, Seated, Connections }
 local sessions = {}
 local refreshCowLabels -- weiter unten definiert
@@ -556,6 +564,14 @@ local function unseat(humanoid, seat)
 	end
 end
 
+-- Was hilft bei voller Milchkanne? (auf der höchsten Stufe gibt es nichts mehr zu kaufen)
+local function canFullHint(data)
+	if UpgradeService.GetLevel(data, "MilkCan") >= #CowData.Upgrades.MilkCan.Levels then
+		return "Verkaufe deine Milch."
+	end
+	return "Verkaufe deine Milch oder kauf die „Größere Milchkanne“ im HOF (Taste U)."
+end
+
 local function endMilking(player, completed)
 	local session = sessions[player]
 	if not session then
@@ -570,12 +586,19 @@ local function endMilking(player, completed)
 	local spot = session.Spot
 	local data = DataService.Get(player)
 	local cow = data and data.Cows[session.CowId]
-	local milk = math.floor(session.Pulls * session.MilkPerPull + 0.5)
+	-- dreckige Kuh (Fladen daneben, setzt ManureManager): 10 % weniger pro Fladen, höchstens 50 %
+	local dirtMultiplier = ManureService.GetDirtMultiplier(spot.Cow:GetAttribute("Dirty"))
+	local milk = math.floor(session.FullMilk * (session.Pulls / session.Needed) * dirtMultiplier + 0.5)
+	local space = DataService.GetMilkSpace(player) -- freier Platz in der Milchkanne
 	-- gestriegelte Kuh: voller Eimer hat mehr Milch (Striegel aus dem Werkzeug-Shop)
-	local brushBonus = (completed and milk > 0) and GearService.TakeMilkBonus(cow) or 1
+	local brushBonus = (completed and milk > 0 and space > 0) and GearService.TakeMilkBonus(cow) or 1
 	if brushBonus > 1 then
 		milk = math.floor(milk * brushBonus + 0.5)
 	end
+	-- Ist noch Platz, passt der letzte Eimer immer ganz hinein (starke Kühe geben mehr, als die erste
+	-- Kanne fasst). Nur wenn der Bauer sie inzwischen voll gemacht hat, geht nichts mehr.
+	local lost = space > 0 and 0 or milk
+	milk -= lost
 
 	-- Jedes Melken gibt einen Eimer. Nur ein VOLLER Eimer kann Mutationen bekommen (Wetter zählt mit).
 	local mutations = {}
@@ -597,18 +620,26 @@ local function endMilking(player, completed)
 	end
 	local where = (bucket and not bucket.Hotbar) and " (im Eimer-Lager, Hotbar voll)" or ""
 
-	if cow and session.Pulls > 0 then
+	-- passte gar nichts mehr hinein, bleibt die Kuh bereit
+	if cow and session.Pulls > 0 and (milk > 0 or lost == 0) then
 		cow.MilkReadyAt = os.time() + CowData.Rarities[cow.Rarity].MilkCooldown
 	end
 
 	unseat(session.Humanoid, spot.Seat)
 	spot.Cow:SetAttribute("BeingMilked", false)
 
+	-- voller Eimer, aber die Kanne hatte gar keinen Platz mehr: nur die Meldung unten, kein Jubel im Client
+	if milk == 0 and lost > 0 then
+		completed = false
+	end
 	if completed then
 		playSound(spot.Torso, Config.MilkDoneSoundId, 1, 0.8)
 		local cowName = cow and cow.Name or "deiner Kuh"
 		if brushBonus > 1 then
 			cowName ..= " (gestriegelt: +50 % Milch)"
+		end
+		if dirtMultiplier < 1 then
+			cowName ..= (" (dreckig: −%d %% Milch)"):format(math.floor((1 - dirtMultiplier) * 100 + 0.5))
 		end
 		if #mutations == 0 then
 			DataService.Notify(
@@ -643,6 +674,11 @@ local function endMilking(player, completed)
 			("Melken abgebrochen: halber Eimer mit %s L Milch%s"):format(CowData.FormatNumber(milk), where),
 			"info"
 		)
+	end
+
+	if lost > 0 then
+		local text = ("🥛 Milchkanne voll! %s L passten nicht mehr hinein. "):format(CowData.FormatNumber(lost))
+		DataService.Notify(player, text .. canFullHint(data), "error")
 	end
 
 	-- Eimer nach kurzer Zeit wieder leeren, dann Schemel und Eimer wegräumen (die Kuh läuft wieder herum)
@@ -694,6 +730,21 @@ local function startMilking(player, cowId, silent)
 		return
 	end
 
+	if DataService.GetMilkSpace(player) <= 0 then
+		if debounce(player, "MilkCanFull", 4) then
+			DataService.Notify(
+				player,
+				("🥛 Milchkanne voll (%s/%s L)! %s"):format(
+					CowData.FormatNumber(data.Milk),
+					CowData.FormatNumber(DataService.GetMilkCapacity(player)),
+					canFullHint(data)
+				),
+				"error"
+			)
+		end
+		return
+	end
+
 	local readyAt = cow.MilkReadyAt or 0
 	if readyAt > os.time() then
 		if not silent then
@@ -731,8 +782,9 @@ local function startMilking(player, cowId, silent)
 		Root = root,
 		Pulls = 0,
 		Actions = 0,
-		Needed = Config.PullsPerMilking,
-		MilkPerPull = CowData.GetMilkPerPull(cow, os.time()), -- Kälber geben weniger
+		Needed = UpgradeService.GetValue(data, "Milking"), -- Melk-Profi: weniger Züge ...
+		-- ... aber ein voller Eimer hat immer gleich viel Milch (Kälber geben weniger)
+		FullMilk = CowData.GetMilkPerPull(cow, os.time()) * Config.PullsPerMilking,
 		LastSide = nil,
 		StartedAt = os.clock(),
 		Seated = false,
@@ -774,7 +826,7 @@ local function startMilking(player, cowId, silent)
 		CowName = cow.Name,
 		Rarity = cow.Rarity,
 		PullsNeeded = session.Needed,
-		MilkPerPull = session.MilkPerPull,
+		MilkPerPull = session.FullMilk / session.Needed,
 		Penalty = Config.WrongPullPenalty,
 		Spot = spot.Model,
 	})
@@ -962,6 +1014,11 @@ end
 ------------------------------------------------------------------------
 -- Kühe auf der Farm aufstellen (nur Kühe mit cow.Slot)
 ------------------------------------------------------------------------
+-- Merkmal für "sieht die Kuh noch richtig aus?": Maschinen-Mutation + Wetter-Mutationen
+local function getMutationKey(cow)
+	return (cow.Mutation or "") .. "|" .. table.concat(cow.Mutations or {}, ",")
+end
+
 -- Baut Kuh + Schemel + Eimer (beide nur beim Melken sichtbar) + "Melken"-Prompt für eine Kuh mit cow.Slot.
 -- Achtung: CowModelBuilder.BuildCow kann beim ersten Mal warten (Prüfung der Blender-Meshes).
 -- Deshalb merkt sich farm.Spawning, welche Kuh gerade gebaut wird – sonst bauen zwei Aufrufer
@@ -977,6 +1034,7 @@ local function buildSpot(player, farm, cow)
 
 	-- Kuh in der Größe ihrer Wachstums-Stufe (kann warten, siehe oben)
 	local _, stageIndex, stage = CowData.GetGrowth(cow, os.time())
+	local builtKey = getMutationKey(cow) -- vor dem Warten merken: ändert sich inzwischen etwas, wird neu gebaut
 	local cowModel, refs = CowModelBuilder.BuildCow(cow.Rarity, cow.Id, base, stage.Scale)
 	-- inzwischen weg? (Spieler raus, Kuh aufgehoben oder auf ein anderes Feld gestellt)
 	if farms[player] ~= farm or cow.Slot ~= slot then
@@ -986,6 +1044,7 @@ local function buildSpot(player, farm, cow)
 	end
 	cowModel:SetAttribute("CowId", cow.Id)
 	cowModel:SetAttribute("OwnerUserId", player.UserId)
+	cowModel:SetAttribute("Mutation", cow.Mutation) -- Mutations-Maschine (nil = keine)
 	cowModel:SetAttribute("WanderRadius", CowData.GetWanderRadius(stage.Scale)) -- für WorldAnimator
 	-- aufrechter Platz der Kuh (Boden, nur um die Hochachse gedreht): Bezugspunkt fürs Herumlaufen
 	cowModel:SetAttribute("HomeCFrame", base)
@@ -1068,7 +1127,7 @@ local function buildSpot(player, farm, cow)
 		SetFill = setFill,
 		Status = status,
 		Stage = stageIndex, -- Wachstums-Stufe, in der das Modell gebaut wurde
-		MutationKey = table.concat(cow.Mutations or {}, ","), -- Kuh-Mutationen, mit denen es gebaut wurde
+		MutationKey = builtKey, -- Mutationen, mit denen es gebaut wurde
 	}
 	setMilkingGear(spot, false)
 	farm.Spots[cow.Id] = spot
@@ -1809,6 +1868,7 @@ local function buildInventory(player)
 			BornAt = cow.BornAt,
 			GrowTime = cow.GrowTime,
 			Mutations = cow.Mutations or {},
+			Mutation = cow.Mutation, -- Mutations-Maschine
 			Slot = cow.Slot,
 			Hotbar = cow.Hotbar,
 			Stored = cow.Stored == true,
@@ -2019,15 +2079,18 @@ end
 ------------------------------------------------------------------------
 local function onPlayerAdded(player)
 	local data = DataService.WaitForData(player)
-	if not data then
+	if not data or not player.Parent then
 		return
 	end
 
-	getFarm(player)
+	local farm = getFarm(player)
 
 	-- alte Speicherstände bekommen automatisch Felder; dann alle platzierten Kühe aufstellen
 	normalizeCows(data)
 	for _, cow in ipairs(sortedCows(data)) do
+		if farms[player] ~= farm then
+			return -- beim Aufbauen gegangen (spawnCow würde sonst wieder eine Farm für ihn bauen)
+		end
 		spawnCow(player, cow)
 	end
 	refreshCowLabels(player)
@@ -2091,11 +2154,16 @@ local function rebuildSpot(player, cow, reason)
 	if not oldSpot or oldSpot.Regrowing then
 		return nil
 	end
+	local slot = cow.Slot
 	oldSpot.Regrowing = true
 	farm.Spots[cow.Id] = nil -- sonst gibt spawnCow die alte Kuh zurück
 	local newSpot = spawnCow(player, cow)
 	if farms[player] ~= farm then
 		return nil -- Spieler ist weg
+	end
+	if not newSpot and cow.Slot ~= slot then
+		oldSpot.Model:Destroy() -- inzwischen aufgehoben: das alte Modell darf nicht stehen bleiben
+		return nil
 	end
 	if not newSpot then
 		if not farm.Spots[cow.Id] and cow.Slot then
@@ -2104,7 +2172,7 @@ local function rebuildSpot(player, cow, reason)
 		-- nicht jede Sekunde neu versuchen
 		local _, stageIndex = CowData.GetGrowth(cow, os.time())
 		oldSpot.Stage = stageIndex
-		oldSpot.MutationKey = table.concat(cow.Mutations or {}, ",")
+		oldSpot.MutationKey = getMutationKey(cow)
 		oldSpot.Regrowing = nil
 		warn(
 			("[CowManager] %s (%s) konnte nicht neu gebaut werden (%s) – bleibt wie sie ist."):format(
@@ -2116,6 +2184,8 @@ local function rebuildSpot(player, cow, reason)
 		refreshCowLabels(player)
 		return nil
 	end
+	-- Fladen neben der Kuh sind noch da (ManureManager setzt "Dirty" sonst erst eine Sekunde später)
+	newSpot.Cow:SetAttribute("Dirty", oldSpot.Cow:GetAttribute("Dirty"))
 	oldSpot.Model:Destroy()
 	refreshCowLabels(player)
 	return newSpot
@@ -2137,13 +2207,23 @@ local function regrowCow(player, cow, stageIndex)
 	playSound(newSpot.Torso, Config.NewCowSoundId, 0.6, 1.3)
 end
 
--- neue Kuh-Mutation: Kuh mit neuem Aussehen bauen + kleiner Effekt
+-- neue Mutation (Wetter oder Maschine): Kuh mit neuem Aussehen bauen + kleiner Effekt
 local function remutateCow(player, cow)
+	local farm = farms[player]
+	local oldSpot = farm and farm.Spots[cow.Id]
+	local machineBefore = oldSpot and oldSpot.Cow:GetAttribute("Mutation")
 	local newSpot = rebuildSpot(player, cow, "Mutation")
 	if not newSpot then
 		return
 	end
 	growBurst(newSpot.Torso)
+	if cow.Mutation ~= machineBefore then
+		local machineMutation = cow.Mutation and CowData.MachineMutations[cow.Mutation]
+		if machineMutation then
+			showPopup(newSpot.Torso, "✨ " .. machineMutation.Name .. "!", machineMutation.Color)
+		end
+		return
+	end
 	local newest = cow.Mutations and CowData.CowMutations[cow.Mutations[#cow.Mutations]]
 	if newest then
 		showPopup(newSpot.Torso, newest.Icon .. " " .. newest.DisplayName .. "!", newest.Color)
@@ -2156,15 +2236,18 @@ local function checkGrowth(player, data)
 		return
 	end
 	local now = os.time()
-	local session = sessions[player]
 	local grown, mutated = {}, {} -- erst sammeln, dann umbauen (nicht farm.Spots ändern, während wir durchgehen)
 	for cowId, spot in pairs(farm.Spots) do
 		local cow = data.Cows[cowId]
-		if cow and spot.Stage and not spot.Regrowing and not (session and session.CowId == cowId) then
+		-- nicht umbauen, während der Spieler oder der Bauer sie melkt
+		local milking = spot.Cow:GetAttribute("BeingMilked") == true
+		-- Mutations-Maschine: erst zeigen, wenn die Walze im Fenster steht (setzt MutationManager)
+		local waiting = (cow and cow.MutationShowAt or 0) > now
+		if cow and spot.Stage and not spot.Regrowing and not milking and not waiting then
 			local _, stageIndex = CowData.GetGrowth(cow, now)
 			if stageIndex ~= spot.Stage then
 				table.insert(grown, { Cow = cow, Stage = stageIndex })
-			elseif table.concat(cow.Mutations or {}, ",") ~= spot.MutationKey then
+			elseif getMutationKey(cow) ~= spot.MutationKey then
 				table.insert(mutated, cow)
 			end
 		end

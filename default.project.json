@@ -39,7 +39,13 @@
         "GetGearStock": { "$className": "RemoteFunction" },
         "BuyGear": { "$className": "RemoteFunction" },
         "GearAction": { "$className": "RemoteFunction" },
-        "FarmerAction": { "$className": "RemoteFunction" }
+        "FarmerAction": { "$className": "RemoteFunction" },
+        "ManureCollected": { "$className": "RemoteEvent" },
+        "GetUpgrades": { "$className": "RemoteFunction" },
+        "BuyUpgrade": { "$className": "RemoteFunction" },
+        "GetMutationInfo": { "$className": "RemoteFunction" },
+        "RollMutation": { "$className": "RemoteFunction" },
+        "ConfirmMutation": { "$className": "RemoteFunction" }
       }
     },
 
