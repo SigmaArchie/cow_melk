@@ -649,12 +649,16 @@ task.spawn(function()
 
 	-- Schritt 2: Kuh melken (abgebrochen ohne Milch -> Hinweis nochmal zeigen)
 	while not firstMilk do
-		setStep("Klicke deine Kuh an und wähle „Melken“ (oder drück E neben der Kuh). Wechsle ◄ ► ab (Q / E)!", {
-			Kind = "World",
-			Get = function()
-				return myCowPosition(getPlot())
-			end,
-		}, 2)
+		setStep(
+			"Klicke deine Kuh an und wähle „Melken“ (oder drück E neben der Kuh). Wechsle ◄ ► ab (Q / E)!",
+			{
+				Kind = "World",
+				Get = function()
+					return myCowPosition(getPlot())
+				end,
+			},
+			2
+		)
 		if not waitUntil(function()
 			return isMilking or firstMilk
 		end) then
